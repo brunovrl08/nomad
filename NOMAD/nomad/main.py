@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import re
 import sys
 import threading
 import time
@@ -200,6 +201,18 @@ class Chat:
     # ------------------------------------------------------------ saída --
     def escrever(self, texto: str = "", cor: str | None = None) -> None:
         self.mostrar(terminal.cor(texto, cor) if cor else texto)
+
+    def escrever_parcial(self, texto: str) -> None:
+        """A linha que a IA ainda está escrevendo ("" apaga). Só num console com cores ou na janela."""
+        if not (sys.stdout and sys.stdout.isatty() and terminal.ansi_ativo()):
+            return
+        if self.janela is None:
+            import shutil
+            visivel = re.sub(r"\x1b\[[0-9;]*m", "", texto)
+            if len(visivel) >= shutil.get_terminal_size((80, 24)).columns - 1:
+                return                    # linha longa demais para redesenhar no terminal: aparece quando terminar
+        sys.stdout.write("\r\x1b[2K" + texto)
+        sys.stdout.flush()
 
     def escrever_linhas(self, linhas: list[Linha]) -> None:
         for texto, cor in linhas:

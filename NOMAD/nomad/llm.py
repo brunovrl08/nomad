@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from typing import Callable
 
 TEMPO_MAXIMO_RESPOSTA = 600       # segundos (respostas longas em PCs lentos)
 _PENSAMENTO = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
@@ -51,6 +52,16 @@ def separar_pensamento(conteudo: str, raciocinio: str | None = None) -> tuple[st
         pensamentos.append(resposta.lstrip()[7:].strip())
         resposta = ""
     return "\n\n".join(p for p in pensamentos if p), resposta.strip()
+
+
+def resposta_parcial(conteudo: str) -> str | None:
+    """A parte do texto que já é RESPOSTA (sem o raciocínio), enquanto ainda chega.
+    None = ainda está raciocinando. Não corta espaços do fim: a quebra de linha importa."""
+    if "</think>" in conteudo.lower():
+        conteudo = conteudo[conteudo.lower().rindex("</think>") + len("</think>"):]
+    elif conteudo.lstrip().lower().startswith("<think"):
+        return None
+    return _PENSAMENTO.sub("", conteudo).lstrip()
 
 
 class _Acumulador:
@@ -125,9 +136,11 @@ class ClienteLLM:
             raise ErroLLM(f"sem resposta do motor ({getattr(e, 'reason', e)})") from None
 
     def conversar(self, mensagens: list[dict], max_tokens: int | None = None,
-                  limite_pensamento: int | None = None) -> Resposta:
+                  limite_pensamento: int | None = None,
+                  ao_escrever: Callable[[str], None] | None = None) -> Resposta:
         """Manda a conversa e devolve a resposta. `limite_pensamento` (em tokens): se a IA
-        passar disso ainda raciocinando, a geração é interrompida e volta com cortado=True."""
+        passar disso ainda raciocinando, a geração é interrompida e volta com cortado=True.
+        `ao_escrever` recebe a resposta até agora (sem o raciocínio), enquanto a IA escreve."""
         inicio = time.perf_counter()          # alta resolução (o monotonic do Windows anda de 15 em 15 ms)
         corpo = {
             "model": "nomad",
@@ -168,6 +181,10 @@ class ClienteLLM:
                         continue
                     if isinstance(pedaco, dict):
                         acc.receber(pedaco)
+                        if ao_escrever is not None and acc.conteudo and not acc.pensando():
+                            parcial = resposta_parcial("".join(acc.conteudo))
+                            if parcial:
+                                ao_escrever(parcial)
                     if limite_pensamento and acc.pensando() and acc.tokens_pensando() >= limite_pensamento:
                         interrompido = True
                         break

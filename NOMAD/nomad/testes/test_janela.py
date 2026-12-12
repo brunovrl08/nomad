@@ -206,7 +206,9 @@ class TestChatNaJanela(unittest.TestCase):
         saida = ponte.Saida(p)
         antigo = sys.stdout
         sys.stdout = saida                       # como na janela (pythonw não tem console)
+        _cores = terminal._ansi
         terminal.forcar_cores()
+        self.addCleanup(lambda: setattr(terminal, "_ansi", _cores))
         self.addCleanup(lambda: setattr(sys, "stdout", antigo))
         p.iniciar(fluxo)
 
@@ -285,7 +287,9 @@ class TestJanelaDeVerdade(unittest.TestCase):
         self.raiz.withdraw()
         self.p = ponte.Ponte()
         self.j = janela.Janela(self.raiz, self.p)
+        _cores = terminal._ansi
         terminal.forcar_cores()
+        self.addCleanup(lambda: setattr(terminal, "_ansi", _cores))
         antigo = sys.stdout
         sys.stdout = ponte.Saida(self.p)                 # como na janela de verdade
         self.addCleanup(lambda: setattr(sys, "stdout", antigo))
