@@ -2,6 +2,15 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 7.8
+
+- **Programa Atualizar Nomad** (`nomad/atualizar.py`): funciona mesmo com o Nomad quebrado. Menu com versão oficial, outro link ou arquivo, outra instalação, voltar à versão anterior e reparar. Na janela, com botões.
+- Versões não oficiais podem ser instaladas por qualquer pessoa (antes, só pelo nomad-D), sempre depois de um aviso forte e de digitar NAO OFICIAL.
+- Um Nomad com arquivos alterados pode ser consertado reinstalando a versão oficial (mesmo que seja a mesma versão).
+- Voltar à versão anterior pelo backup guardado a cada atualização (digitando VOLTAR).
+- O reparo baixa motor e modelo pela lista oficial de downloads.
+- O `/atualizar` do chat usa o mesmo código e o mesmo menu.
+
 ## 7.7
 
 - **Primeira abertura que baixa o que falta:** o motor certo para o PC e o modelo da edição escolhida, com barra de progresso, tempo restante, Cancelar, retomada e conferência de SHA-256 contra a lista oficial (`nomad/downloads.json`, coberta pela assinatura).
