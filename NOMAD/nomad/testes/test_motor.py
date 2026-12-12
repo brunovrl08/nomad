@@ -187,6 +187,50 @@ class TestStreaming(unittest.TestCase):
         self.assertEqual((r.texto, r.pensamento, r.cortado), ("Olá, tudo bem", "hmm", False))
         self.assertEqual(r.tokens_gerados, 5)
 
+    def servidor_que_le(self, recusa_kwargs=False):
+        """Guarda o corpo de cada pedido; com recusa_kwargs, responde 400 a quem mandar chat_template_kwargs."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        corpos = []
+
+        class M(BaseHTTPRequestHandler):
+            def log_message(self, *_a):
+                pass
+
+            def do_POST(self):
+                corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                corpos.append(corpo)
+                if recusa_kwargs and "chat_template_kwargs" in corpo:
+                    self.send_response(400)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                dados = json.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(dados)))
+                self.end_headers()
+                self.wfile.write(dados)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), M)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return ClienteLLM(srv.server_address[1], "chave"), corpos
+
+    def test_pede_resposta_direta_sem_raciocinio(self):
+        c, corpos = self.servidor_que_le()
+        self.assertEqual(c.conversar([{"role": "user", "content": "oi"}]).texto, "ok")
+        self.assertEqual(corpos[0]["chat_template_kwargs"], {"enable_thinking": False})
+
+    def test_motor_que_recusa_o_campo_segue_sem_ele(self):
+        c, corpos = self.servidor_que_le(recusa_kwargs=True)
+        self.assertEqual(c.conversar([{"role": "user", "content": "oi"}]).texto, "ok")
+        self.assertEqual(len(corpos), 2)
+        self.assertNotIn("chat_template_kwargs", corpos[1])
+        c.conversar([{"role": "user", "content": "de novo"}])
+        self.assertEqual(len(corpos), 3)                       # não tenta mais o campo recusado
+
     def test_ao_escrever_recebe_so_a_resposta(self):
         c = self.servidor([self.delta("<think>"), self.delta("segredo"), self.delta("</think>"), self.delta("Olá"),
                            self.delta("\nmun"), self.delta("do", fim="stop")])

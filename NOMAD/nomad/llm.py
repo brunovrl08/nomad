@@ -119,6 +119,7 @@ class ClienteLLM:
         self.base = f"http://127.0.0.1:{porta}"
         self.chave = chave
         self.max_tokens = max_tokens
+        self._com_kwargs = True                # manda chat_template_kwargs (o motor pode não aceitar)
 
     def _pedido(self, caminho: str, corpo: dict | None, tempo: float) -> dict:
         dados = json.dumps(corpo).encode("utf-8") if corpo is not None else None
@@ -137,10 +138,22 @@ class ClienteLLM:
 
     def conversar(self, mensagens: list[dict], max_tokens: int | None = None,
                   limite_pensamento: int | None = None,
-                  ao_escrever: Callable[[str], None] | None = None) -> Resposta:
+                  ao_escrever: Callable[[str], None] | None = None, pensar: bool = False) -> Resposta:
         """Manda a conversa e devolve a resposta. `limite_pensamento` (em tokens): se a IA
         passar disso ainda raciocinando, a geração é interrompida e volta com cortado=True.
-        `ao_escrever` recebe a resposta até agora (sem o raciocínio), enquanto a IA escreve."""
+        `ao_escrever` recebe a resposta até agora (sem o raciocínio), enquanto a IA escreve.
+        `pensar=False` pede ao modelo para responder direto, sem a etapa de raciocínio (enable_thinking
+        do modelo de chat). Se o motor recusar esse campo, a pergunta é refeita sem ele."""
+        try:
+            return self._conversar(mensagens, max_tokens, limite_pensamento, ao_escrever, pensar)
+        except ErroLLM as e:
+            if "erro 400" not in str(e) or not self._com_kwargs:
+                raise
+            self._com_kwargs = False            # este motor não aceita o campo: segue sem ele
+            return self._conversar(mensagens, max_tokens, limite_pensamento, ao_escrever, pensar)
+
+    def _conversar(self, mensagens: list[dict], max_tokens: int | None, limite_pensamento: int | None,
+                   ao_escrever: Callable[[str], None] | None, pensar: bool) -> Resposta:
         inicio = time.perf_counter()          # alta resolução (o monotonic do Windows anda de 15 em 15 ms)
         corpo = {
             "model": "nomad",
@@ -151,6 +164,8 @@ class ClienteLLM:
             "top_k": 20,
             "stream": True,
         }
+        if self._com_kwargs:
+            corpo["chat_template_kwargs"] = {"enable_thinking": bool(pensar)}
         pedido = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(corpo).encode("utf-8"),
                                         method="POST", headers={"Content-Type": "application/json",
                                                                 "Authorization": f"Bearer {self.chave}"})
