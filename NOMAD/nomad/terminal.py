@@ -1,6 +1,9 @@
 """
 Utilidades mínimas de terminal: UTF-8, cores ANSI e barra de progresso.
-(A interface completa do chat chega na Etapa 4.)
+
+Na janela gráfica (janela.py), as cores ANSI continuam sendo usadas: a janela
+as traduz para cores de verdade. E a barra de progresso vira uma barra da
+janela pelo `observador_progresso`.
 """
 from __future__ import annotations
 
@@ -11,6 +14,8 @@ import time
 _CORES = {"vermelho": "91", "amarelo": "93", "verde": "92", "ciano": "96", "cinza": "90", "magenta": "95",
           "negrito": "1", "italico": "3"}
 _ansi = False
+# Na janela gráfica: recebe (rótulo, fração de 0 a 1) e, no fim, (rótulo, None).
+observador_progresso = None
 
 
 def ativar() -> bool:
@@ -37,8 +42,14 @@ def ativar() -> bool:
         except (OSError, AttributeError):
             _ansi = False
     else:
-        _ansi = sys.stdout.isatty()
+        _ansi = bool(sys.stdout and sys.stdout.isatty())
     return _ansi
+
+
+def forcar_cores() -> None:
+    """Usado pela janela: as cores sempre saem como códigos ANSI, que ela traduz."""
+    global _ansi
+    _ansi = True
 
 
 def ansi_ativo() -> bool:
@@ -63,14 +74,17 @@ class BarraProgresso:
         self._ativa = False
 
     def _desenhar(self, fracao: float) -> None:
+        self._ativa = True
+        if observador_progresso is not None:          # janela gráfica: barra de verdade
+            observador_progresso(self.rotulo, fracao)
+            return
         cheio = int(fracao * self.largura)
         barra = "█" * cheio + "░" * (self.largura - cheio)
         sys.stdout.write(f"\r{self.rotulo} [{barra}] {fracao * 100:3.0f}%")
         sys.stdout.flush()
-        self._ativa = True
 
     def __call__(self, feito: int, total: int) -> None:
-        if not sys.stdout.isatty():           # saída redirecionada (testes, arquivo): sem barra
+        if observador_progresso is None and not (sys.stdout and sys.stdout.isatty()):   # saída redirecionada: sem barra
             return
         agora = time.monotonic()
         if agora - self._ultimo < 0.1 and feito < total:
@@ -82,6 +96,10 @@ class BarraProgresso:
         """Fecha a barra (em 100%: a tarefa terminou, mesmo que tenha pulado partes)."""
         if self._ativa:
             self._desenhar(1.0)
+            if observador_progresso is not None:
+                observador_progresso(self.rotulo, None)
+                self._ativa = False
+                return
             sys.stdout.write("\n")
             sys.stdout.flush()
             self._ativa = False

@@ -32,6 +32,9 @@ Só na distribuição de desenvolvedor (não há senha):
 
 Sem comando: verifica tudo, pede o consentimento e mostra o MENU de edições
 (nomad-P, nomad-L, nomad-0 e, na distribuição de desenvolvedor, nomad-D).
+
+Com --janela (iniciar_nomad.bat --janela; no app instalado, o atalho): tudo numa janela
+gráfica de chat. Se a janela não puder abrir, o Nomad continua no terminal.
 """
 from __future__ import annotations
 
@@ -165,6 +168,7 @@ def _ajuda(mostrar) -> None:
             + ("P, L, D ou 0)" if dev else "P, L ou 0)"))
     mostrar("  /status               impressão digital, assinatura, modo e ID deste PC")
     mostrar("  /verificar_completo   confere TODOS os arquivos byte a byte (inclusive modelos)")
+    mostrar("  --janela              abre a janela gráfica de chat (sem comando)")
     if dev:
         mostrar("  /assinar_manifesto    aceita os arquivos atuais (manifesto SEM assinatura oficial)")
         mostrar("  /proteger             aplica as permissões NTFS no HD (só no modo portátil)")
@@ -172,6 +176,9 @@ def _ajuda(mostrar) -> None:
 
 
 def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
+    # --janela: abre a janela gráfica (o app usa pythonw, sem terminal). --terminal: o padrão.
+    na_janela = "--janela" in argv
+    argv = [a for a in argv if a not in ("--janela", "--terminal")]
     comando = argv[0].strip().lower() if argv else ""
     if comando and (comando not in COMANDOS
                     or (comando in COMANDOS_DE_DESENVOLVEDOR and not eh_desenvolvedor(RAIZ))):
@@ -194,6 +201,49 @@ def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
         return 1
 
     terminal.ativar()
+
+    if na_janela and not comando:
+        def fluxo(p, m) -> int:
+            return _continuar(comando, hashes, problema_manifesto, p, m)
+        try:
+            from nomad import janela                   # também passa pelo importador verificado
+            codigo = janela.abrir(fluxo)
+        except ImportError:
+            codigo = None                              # janela.py alterada: o terminal mostra o problema
+        if codigo is not None:
+            return codigo
+        console_novo = _garantir_console()
+        terminal.ativar()
+        mostrar("(A janela do Nomad não pôde abrir: ele continua aqui no terminal.)")
+        try:
+            return _continuar(comando, hashes, problema_manifesto, perguntar, mostrar)
+        finally:
+            if console_novo:
+                try:
+                    input("Aperte Enter para fechar.")
+                except (EOFError, KeyboardInterrupt):
+                    pass
+    return _continuar(comando, hashes, problema_manifesto, perguntar, mostrar)
+
+
+def _garantir_console() -> bool:
+    """Com pythonw não há terminal: cria um, para o Nomad continuar funcionando. True se criou."""
+    if sys.stdout is not None and sys.stdin is not None:
+        return False
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    if not ctypes.WinDLL("kernel32").AllocConsole():
+        return False
+    sys.stdout = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+    sys.stderr = sys.stdout
+    sys.stdin = open("CONIN$", "r", encoding="utf-8", errors="replace")
+    return True
+
+
+def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
+    """Tudo depois do importador verificado: o mesmo no terminal e na janela."""
+    from nomad import integridade, terminal
     c = terminal.cor
     if not comando:
         # Tela de inicialização: "NOMAD 5.7" em letras grandes, antes de tudo.

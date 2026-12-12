@@ -148,9 +148,13 @@ class Destino:
 class Chat:
     def __init__(self, sessao: Sessao, perguntar: Callable[[str], str] = input,
                  mostrar: Callable[[str], None] = print, limpar_tela: bool = True,
-                 fabrica_motor: Callable[[versoes.Escolha], object] | None = None) -> None:
+                 fabrica_motor: Callable[[versoes.Escolha], object] | None = None, janela=None) -> None:
         self.s = sessao
         self._ler = perguntar              # leitura crua do teclado (o prompt principal usa esta)
+        self.janela = janela               # ponte.Ponte quando o Nomad roda na janela gráfica
+        self._ler_chat = janela.perguntar_chat if janela is not None else perguntar
+        if janela is not None:
+            janela.fonte_estado = self.estado_para_janela
         self._esperando = 0.0              # segundos parados esperando o usuário (não contam como trabalho)
         self.mostrar = mostrar
         self.limpar_tela = limpar_tela
@@ -209,12 +213,32 @@ class Chat:
 
     def abrir(self, com_avisos: bool = True) -> None:
         banner.mostrar(self.s.edicao_exibida.codigo, self.s.emergencia, self.mostrar, limpar=self.limpar_tela)
+        self.escrever(self.linha_da_versao(), "verde" if self.s.assinatura == "oficial" else "vermelho")
         if com_avisos:
             avisos = self.s.avisos_de_abertura()
             if avisos:
                 self.escrever()
                 self.escrever_linhas(avisos)
         self.escrever()
+
+    def estado_para_janela(self) -> dict:
+        """Barra de cima da janela: edição, OFICIAL ou não, idioma e versão. Nunca o nome do modelo."""
+        from . import NOME, VERSAO
+        ed = self.s.edicao_exibida
+        motor = self.s.motor
+        if self.s.emergencia or motor is None:
+            ia = "sem_ia"
+        else:
+            ia = motor.estado.situacao               # carregando | pronto | falhou | parado
+        return {"nome": NOME, "versao": VERSAO, "edicao": ed.nome, "cor": "vermelho" if self.s.emergencia else ed.cor,
+                "oficial": self.s.assinatura == "oficial", "idioma": "en" if idioma.ingles() else "pt",
+                "modo": self.s.modo, "ia": ia}
+
+    def linha_da_versao(self) -> str:
+        """Ex.: "Nomad 7.6 · OFICIAL". Quem decide "oficial" é a assinatura, nunca o nome."""
+        from . import NOME, VERSAO
+        oficial = self.s.assinatura == "oficial"
+        return f"{NOME} {VERSAO} · " + (T("OFICIAL", "OFFICIAL") if oficial else T("NÃO OFICIAL", "UNOFFICIAL"))
 
     # ------------------------------------------------------------- laço --
     def executar(self) -> int:
@@ -230,11 +254,13 @@ class Chat:
         ctrl_c_seguidos = 0
         while True:
             try:
-                bruto = self._ler(self.prompt)
+                bruto = self._ler_chat(self.prompt)
                 ctrl_c_seguidos = 0
             except EOFError:
                 break
             except KeyboardInterrupt:
+                if self.janela is not None:          # um "Parar" que chegou depois do fim da tarefa
+                    continue
                 ctrl_c_seguidos += 1
                 if ctrl_c_seguidos >= 2:
                     break
@@ -248,11 +274,17 @@ class Chat:
             if cortado:
                 self.escrever(T(f"(sua mensagem foi cortada em {TAMANHO_MAXIMO_ENTRADA} caracteres)",
                                 f"(your message was cut at {TAMANHO_MAXIMO_ENTRADA} characters)"), "amarelo")
-            if texto.startswith("/"):
-                if self._tarefa(self.comando, texto) is SAIR:
-                    break
-            else:
-                self._tarefa(self.conversar, texto)
+            try:
+                if texto.startswith("/"):
+                    if self._tarefa(self.comando, texto) is SAIR:
+                        if self.janela is not None:
+                            self.janela.fechar_ao_terminar = True
+                        break
+                else:
+                    self._tarefa(self.conversar, texto)
+            except KeyboardInterrupt:                  # Ctrl+C ou botão Parar: para só esta tarefa
+                self.escrever()
+                self.escrever(T("Interrompido.", "Interrupted."), "amarelo")
         self.escrever()
         self.escrever(T("Até mais!", "See you!"), "ciano")
         return 0
@@ -284,16 +316,14 @@ class Chat:
         e = self.s.escolha
         ed = self.s.edicao_exibida
         cor = "vermelho" if e.versao == "emergencia" else ed.cor
-        self.escrever(T("Agora: ", "Now: ") + f"{ed.nome} · " + T("IA ", "AI ") + self._nome_ia(e.versao)
-                      + (f" · {e.modelo_geral.nome}" if e.modelo_geral else ""), cor)
+        self.escrever(T("Agora: ", "Now: ") + f"{ed.nome} · " + T("IA ", "AI ") + self._nome_ia(e.versao), cor)
         for a in e.avisos:
             self.escrever(f"⚠ {a}", "amarelo")
         if (e.versao, e.modelo_geral) != anterior:
             self.cerebro.nova_conversa()
             self._iniciar_motor()
             if self.s.motor is not None:
-                self.escrever(T(f"Carregando {e.modelo_geral.nome} em segundo plano...",
-                                f"Loading {e.modelo_geral.nome} in the background..."), "cinza")
+                self.escrever(T("Carregando a IA em segundo plano...", "Loading the AI in the background..."), "cinza")
 
     def _descer(self) -> None:
         """A IA falhou ou ficou lenta: nomad-P → nomad-L → nomad-0 (no nomad-D, só a IA desce)."""
@@ -547,6 +577,9 @@ class Chat:
                         estado, cor = T("disponível", "available"), None
                     self.escrever(f"  {c.nome:<28} {estado}", cor)
         self.escrever(T("Motor: ", "Engine: ") + (e.motor or T("nenhum", "none")), None if e.motor else "amarelo")
+        if e.recomendacao.aguenta_moe:
+            self.escrever(T("Este PC aguenta o modelo MoE (Qwen3.6 35B-A3B).",
+                            "This PC can run the MoE model (Qwen3.6 35B-A3B)."), "cinza")
         if self.dev:
             self.escrever(T("Para trocar modelos, edite nomad/modelos.json e rode /assinar_manifesto.",
                             "To change models, edit nomad/modelos.json and run /assinar_manifesto."), "cinza")
@@ -1190,5 +1223,6 @@ class Chat:
 
 def executar_chat(sessao: Sessao, perguntar: Callable[[str], str] = input,
                   mostrar: Callable[[str], None] = print) -> int:
-    return Chat(sessao, perguntar, mostrar).executar()
+    from . import ponte
+    return Chat(sessao, perguntar, mostrar, janela=ponte.atual()).executar()
 

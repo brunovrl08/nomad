@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: Etapa A.2 do aplicativo · versão 7.5**
+> **Estado atual: Etapa B do aplicativo · versão 7.6**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
@@ -18,7 +18,9 @@ Created by: brunovrl08
 >
 > - **Etapa A.2 (7.5):** a assinatura oficial só existe no GitHub (`assinar.py`, fluxos do GitHub Actions); a fonte oficial passa a ser o GitHub Releases, sem Google Drive; fim do `/empacotar`. Ver "Atualização do Nomad" abaixo e `PUBLICAR.md` na raiz do repositório.
 >
-> Próximas etapas do aplicativo: B (janela de chat), C (primeira abertura que baixa tudo), D (programa Atualizar Nomad), E (instalador .exe e GitHub).
+> - **Etapa B (7.6):** janela gráfica de chat (tema escuro), com botões, botão Parar e aviso quando o Nomad espera você. Ver "Janela de chat" abaixo.
+>
+> Próximas etapas do aplicativo: C (primeira abertura que baixa tudo), D (programa Atualizar Nomad), E (instalador .exe e GitHub).
 >
 > As outras ferramentas chegam nas próximas etapas. Este README cresce a cada etapa.
 
@@ -31,7 +33,7 @@ Created by: brunovrl08
 3. Dê dois cliques em `NOMAD\nomad\testes\rodar_testes.bat`. O esperado é `OK` no final.
 4. Dê dois cliques em `NOMAD\iniciar_nomad.bat`. O Nomad confere os próprios arquivos e pede seu consentimento. Ele vai aparecer como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
 5. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` dentro de `NOMAD` (ao lado de `iniciar_nomad.bat`) e abra de novo. Apague o arquivo para voltar ao modo portátil.
-6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.5_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
+6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.6_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
 
 Alguns testes podem aparecer como `skipped`, e isso é esperado:
 
@@ -44,6 +46,23 @@ Os testes de Windows real só mexem em pastas temporárias:
 - aplicam e removem permissões NTFS numa cópia de teste.
 
 **Nada do sistema é alterado.**
+
+---
+
+## Janela de chat (Etapa B, versão 7.6)
+
+Para abrir na janela: num terminal dentro da pasta `NOMAD`, rode `iniciar_nomad.bat --janela`. No app instalado (etapa E), o atalho já abre a janela, sem terminal. Se a janela não puder abrir, o Nomad continua no terminal e avisa.
+
+- **Barra de cima:** só a edição (nomad-P, nomad-L ou nomad-0, na cor dela), se a versão é OFICIAL ou NÃO OFICIAL, o idioma (PT ou EN) e o nome com a versão (ex.: Nomad 7.6). O nome do modelo de IA aparece só no `/modelo`.
+- **Conversa:** as mesmas cores do terminal, em fonte de largura fixa.
+- **Botões conforme a pergunta:** Sim/Não, as edições no menu de abertura, opções como Exportar/Apagar. Confirmações fortes (CONCORDO, ATUALIZAR, APAGAR LOGS, NAO OFICIAL e o número de itens) continuam **digitadas**: nunca viram botão.
+- **O Nomad espera você:** quando há uma pergunta, a área de resposta fica amarela e pisca uma vez.
+- **Parar:** enquanto o Nomad trabalha (inclusive a IA respondendo), o botão Parar faz o mesmo que o Ctrl+C: interrompe só aquela tarefa, e o chat continua.
+- **Barra de progresso** de verdade, com o tempo que falta e um botão Cancelar.
+- **Botões de comando:** Status, Edição, Idioma, Modo técnico/leigo e Atualizar. Eles só digitam o comando para você; todos os comandos `/` continuam funcionando digitados.
+- **Fechar no X** com uma tarefa rodando pergunta antes. O motor da IA fecha junto.
+
+A janela é só uma interface: o núcleo, o porteiro e os comandos são os mesmos do terminal. Nenhum botão executa nada por conta própria.
 
 ---
 
@@ -141,8 +160,8 @@ No app, o motor e o modelo chegam depois da instalação. Se **só** eles estive
 O código-fonte é um só. O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera as duas:
 
 ```
-python construir.py publica     → dist\NOMAD_7.5_publica\NOMAD  e  dist\NOMAD_7.5_publica.zip
-python construir.py dev         → dist\NOMAD_7.5_dev\NOMAD      e  dist\NOMAD_7.5_dev.zip
+python construir.py publica     → dist\NOMAD_7.6_publica\NOMAD  e  dist\NOMAD_7.6_publica.zip
+python construir.py dev         → dist\NOMAD_7.6_dev\NOMAD      e  dist\NOMAD_7.6_dev.zip
 ```
 
 | | Pública (o app de todo mundo) | Desenvolvedor (só sua) |
