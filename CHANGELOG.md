@@ -2,6 +2,14 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 7.7
+
+- **Primeira abertura que baixa o que falta:** o motor certo para o PC e o modelo da edição escolhida, com barra de progresso, tempo restante, Cancelar, retomada e conferência de SHA-256 contra a lista oficial (`nomad/downloads.json`, coberta pela assinatura).
+- Só HTTPS, só GitHub e Hugging Face. Depois do download o Nomad continua OFICIAL.
+- Novo comando `/baixar`. Trocar de edição com `/versao` oferece o download do modelo que faltar.
+- O modelo Normal padrão passa a ser o Qwen3.5 9B Q4_K_M (sem trocar por quantização menor).
+- Python portátil com Tkinter (montado e testado no GitHub Actions) para o instalador.
+
 ## 7.6
 
 - **Janela de chat** (tema escuro): abre com `iniciar_nomad.bat --janela`. Botões conforme a pergunta, botão Parar, barra de progresso de verdade e aviso amarelo quando o Nomad espera você. Confirmações fortes continuam digitadas.

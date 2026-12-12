@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: Etapa B do aplicativo · versão 7.6**
+> **Estado atual: Etapa C do aplicativo · versão 7.7**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
@@ -20,7 +20,9 @@ Created by: brunovrl08
 >
 > - **Etapa B (7.6):** janela gráfica de chat (tema escuro), com botões, botão Parar e aviso quando o Nomad espera você. Ver "Janela de chat" abaixo.
 >
-> Próximas etapas do aplicativo: C (primeira abertura que baixa tudo), D (programa Atualizar Nomad), E (instalador .exe e GitHub).
+> - **Etapa C (7.7):** a primeira abertura baixa o motor e o modelo da edição escolhida, com retomada e conferência de SHA-256; comando `/baixar`; Python portátil com Tkinter montado no GitHub Actions. Ver "Primeira abertura e downloads" abaixo.
+>
+> Próximas etapas do aplicativo: D (programa Atualizar Nomad), E (instalador .exe e GitHub).
 >
 > As outras ferramentas chegam nas próximas etapas. Este README cresce a cada etapa.
 
@@ -33,7 +35,7 @@ Created by: brunovrl08
 3. Dê dois cliques em `NOMAD\nomad\testes\rodar_testes.bat`. O esperado é `OK` no final.
 4. Dê dois cliques em `NOMAD\iniciar_nomad.bat`. O Nomad confere os próprios arquivos e pede seu consentimento. Ele vai aparecer como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
 5. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` dentro de `NOMAD` (ao lado de `iniciar_nomad.bat`) e abra de novo. Apague o arquivo para voltar ao modo portátil.
-6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.6_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
+6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.7_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
 
 Alguns testes podem aparecer como `skipped`, e isso é esperado:
 
@@ -46,6 +48,22 @@ Os testes de Windows real só mexem em pastas temporárias:
 - aplicam e removem permissões NTFS numa cópia de teste.
 
 **Nada do sistema é alterado.**
+
+---
+
+## Primeira abertura e downloads (Etapa C, versão 7.7)
+
+Depois do consentimento e da escolha da edição, se faltarem o motor de IA ou o modelo dessa edição, o Nomad mostra o que vai baixar (tamanho e espaço livre) e pergunta antes, porque usa a internet.
+
+- **Só o necessário:** o motor certo para o PC (com CUDA, sem CUDA ou para PC antigo) e o modelo da edição escolhida: o Normal (Qwen3.5 9B Q4_K_M) no nomad-P e o Lite (Qwen3.5 4B Q4_K_M) no nomad-L. Um modelo da mesma versão que já esteja na pasta `modelo` conta, e nada é baixado de novo.
+- **Lista oficial:** `nomad/downloads.json` diz o endereço, o tamanho e o SHA-256 de cada arquivo. Ela faz parte do código, então também é coberta pela assinatura do GitHub. O motor vem das releases do KoboldCpp no GitHub; os modelos, do Hugging Face, num commit fixo.
+- **Segurança:** só HTTPS e só GitHub e Hugging Face, inclusive nos redirecionamentos. Cada arquivo só entra no Nomad se o tamanho e o SHA-256 baterem com a lista; antes disso, nada é executado.
+- **Retomada:** o download fica em `config/baixando/` e continua de onde parou se a internet cair, se você clicar em Cancelar ou se fechar o Nomad.
+- **Continua OFICIAL:** os arquivos baixados entram no manifesto, e a assinatura do GitHub (que cobre o código) continua valendo. A impressão digital muda, e o Nomad mostra a nova.
+- **Recusou ou falhou:** o Nomad abre sem IA (nomad-0) e avisa. Use `/baixar` quando quiser, ou troque de edição com `/versao` (ele oferece o download do modelo que faltar).
+- **Arquivos diferentes da lista:** um motor ou modelo trocado à mão no lugar de um item da lista aparece como aviso no `/status`.
+
+O Python portátil (Python 3.12.10 "embeddable" de python.org, com o SHA-256 conferido, mais o Tkinter) é montado pelo `python_portatil.py` no GitHub Actions, que também confere que a janela abre com ele. Ele vai dentro do instalador na Etapa E.
 
 ---
 
@@ -161,8 +179,8 @@ No app, o motor e o modelo chegam depois da instalação. Se **só** eles estive
 O código-fonte é um só. O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera as duas:
 
 ```
-python construir.py publica     → dist\NOMAD_7.6_publica\NOMAD  e  dist\NOMAD_7.6_publica.zip
-python construir.py dev         → dist\NOMAD_7.6_dev\NOMAD      e  dist\NOMAD_7.6_dev.zip
+python construir.py publica     → dist\NOMAD_7.7_publica\NOMAD  e  dist\NOMAD_7.7_publica.zip
+python construir.py dev         → dist\NOMAD_7.7_dev\NOMAD      e  dist\NOMAD_7.7_dev.zip
 ```
 
 | | Pública (o app de todo mundo) | Desenvolvedor (só sua) |

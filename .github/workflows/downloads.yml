@@ -1,0 +1,45 @@
+# Confere a lista oficial de downloads (motor e modelos) contra as fontes:
+# tamanho, SHA-256 e para onde cada link redireciona. Só lê: sem segredos.
+name: Downloads
+
+on:
+  push:
+    branches: [main, "etapa-*"]
+    paths:
+      - "NOMAD/nomad/downloads.json"
+      - ".github/downloads.py"
+      - ".github/testar_download.py"
+      - "NOMAD/nomad/baixador.py"
+      - ".github/workflows/downloads.yml"
+  pull_request:
+    paths:
+      - "NOMAD/nomad/downloads.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    name: Conferir a lista de downloads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Versões atuais nas fontes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -B .github/downloads.py descobrir
+      - name: Conferir a lista do repositório
+        if: hashFiles('NOMAD/nomad/downloads.json') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -B .github/downloads.py conferir
+      - name: Baixar de verdade com o baixador do Nomad
+        if: hashFiles('NOMAD/nomad/downloads.json') != ''
+        run: python -B .github/testar_download.py

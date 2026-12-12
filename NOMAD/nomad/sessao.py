@@ -113,9 +113,9 @@ class Sessao:
                              "⚠ UNOFFICIAL Nomad version (no author signature). Use /status for details."),
                            "vermelho"))
         if self.faltando_extras:
-            avisos.append((T(f"⚠ Faltam {len(self.faltando_extras)} arquivo(s) de motor ou modelo: use /atualizar "
+            avisos.append((T(f"⚠ Faltam {len(self.faltando_extras)} arquivo(s) de motor ou modelo: use /baixar "
                              "para baixar.", f"⚠ {len(self.faltando_extras)} engine or model file(s) missing: use "
-                             "/atualizar to download."), "amarelo"))
+                             "/baixar to download."), "amarelo"))
         if (not self.instalado and self.protecao in ("inativa", "parcial") and not self.na_raiz_do_sistema
                 and self.edicao.desenvolvedor):
             avisos.append((T(f"⚠ Proteção do HD {self.protecao}: use /proteger",
@@ -194,6 +194,11 @@ class Sessao:
         if e.modelo_geral:
             # O nome do modelo só aparece no /modelo; aqui fica só a versão da IA (Normal ou Lite).
             linhas.append((T("  Motor: ", "  Engine: ") + str(e.motor), None))
+            from . import baixador
+            for rel in baixador.diferentes_da_lista(self.raiz, self.manifesto):
+                linhas.append((T(f"  ⚠ {rel} não é o arquivo da lista oficial (versão diferente ou trocado à mão)",
+                                 f"  ⚠ {rel} is not the file in the official list (different version or replaced "
+                                 "by hand)"), "amarelo"))
             m = self.motor
             if m is not None:
                 situacao = {"carregando": T("carregando...", "loading..."), "pronto": T("pronta", "ready"),

@@ -1,0 +1,41 @@
+{
+  "_aviso": "Lista oficial de downloads. Gerada por .github/downloads.py; conferida a cada envio.",
+  "versao": 1,
+  "itens": {
+    "motor_cuda": {
+      "url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.126.2/koboldcpp.exe",
+      "tamanho": 660626255,
+      "sha256": "2307290b5dd7d8a2c37975344627a10af892393c8dcf9a565ebe49b3e4406847",
+      "destino": "motor/koboldcpp.exe",
+      "fonte": "LostRuins/koboldcpp v1.126.2"
+    },
+    "motor_sem_cuda": {
+      "url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.126.2/koboldcpp-nocuda.exe",
+      "tamanho": 91750726,
+      "sha256": "6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac",
+      "destino": "motor/koboldcpp-nocuda.exe",
+      "fonte": "LostRuins/koboldcpp v1.126.2"
+    },
+    "motor_pc_antigo": {
+      "url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.126.2/koboldcpp-oldpc.exe",
+      "tamanho": 508263164,
+      "sha256": "17d58a64624270fb1789b10ee753f5a0bd93f5bb176ea43840c942b91a873ebc",
+      "destino": "motor/koboldcpp-oldpc.exe",
+      "fonte": "LostRuins/koboldcpp v1.126.2"
+    },
+    "modelo_normal": {
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3.5-9B-GGUF/resolve/182be2fd6c7bc44887d88a91cb03ff009cc9f549/Qwen_Qwen3.5-9B-Q4_K_M.gguf",
+      "tamanho": 6169341984,
+      "sha256": "d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",
+      "destino": "modelo/normal/Qwen_Qwen3.5-9B-Q4_K_M.gguf",
+      "fonte": "bartowski/Qwen_Qwen3.5-9B-GGUF @ 182be2fd6c7b"
+    },
+    "modelo_lite": {
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF/resolve/4168f45a16a1290d65a4ec0fa312ae917a4c15d6/Qwen_Qwen3.5-4B-Q4_K_M.gguf",
+      "tamanho": 3013027808,
+      "sha256": "13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983",
+      "destino": "modelo/lite/Qwen_Qwen3.5-4B-Q4_K_M.gguf",
+      "fonte": "bartowski/Qwen_Qwen3.5-4B-GGUF @ 4168f45a16a1"
+    }
+  }
+}
