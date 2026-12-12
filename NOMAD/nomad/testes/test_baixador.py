@@ -224,7 +224,7 @@ class TestPrimeiraAbertura(Base):
         return SimpleNamespace(raiz=self.raiz, escolha=SimpleNamespace(recomendacao=rec),
                                config=versoes.carregar_config(self.raiz),
                                compat=SimpleNamespace(hardware=SimpleNamespace(ram_total_gb=32.0)),
-                               manifesto=m, faltando_extras=())
+                               manifesto=m, faltando_extras=(), avisos_extra=[])
 
     def falso_baixar(self, chamados):
         def baixar(raiz, it, progresso=None):
@@ -260,6 +260,7 @@ class TestPrimeiraAbertura(Base):
                                                     self.falso_baixar(chamados)))
         self.assertEqual(chamados, [])
         self.assertIn("/baixar", "\n".join(linhas))
+        self.assertIn("/baixar", s.avisos_extra[0])          # o aviso volta depois do banner do chat
 
     def test_pergunta_e_amarela_de_rede_com_s_n(self):
         s = self.sessao()
@@ -285,6 +286,7 @@ class TestPrimeiraAbertura(Base):
             raise KeyboardInterrupt
         self.assertFalse(primeira_abertura.oferecer(s, "p", lambda _r: "s", linhas.append, baixar))
         self.assertIn("pausado", "\n".join(linhas))
+        self.assertIn("/baixar", s.avisos_extra[0])
 
     def test_falta_espaco_nao_pergunta(self):
         s = self.sessao()

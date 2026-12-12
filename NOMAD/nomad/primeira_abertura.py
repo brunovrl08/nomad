@@ -142,6 +142,8 @@ def oferecer(sessao, codigo: str, perguntar: Callable[[str], str], mostrar: Call
         mostrar(c(T("Tudo bem: nada foi baixado. O Nomad abre sem IA (nomad-0). Para baixar depois, use /baixar.",
                     "All right: nothing was downloaded. Nomad opens without AI (nomad-0). To download later, use "
                     "/baixar."), "amarelo"))
+        _lembrar(sessao, T("a IA ainda não foi baixada: use /baixar quando quiser",
+                           "the AI has not been downloaded yet: use /baixar when you want"))
         return False
 
     entradas: list[integridade.Entrada] = []
@@ -160,6 +162,8 @@ def oferecer(sessao, codigo: str, perguntar: Callable[[str], str], mostrar: Call
                         "Download paused. What arrived is kept: it resumes where it stopped with /baixar or at "
                         "the next start."), "amarelo"))
             ok = False
+            _lembrar(sessao, T("download pausado: use /baixar para continuar de onde parou",
+                               "download paused: use /baixar to resume where it stopped"))
             break
         except baixador.ErroDownload as e:
             barra.fim()
@@ -167,6 +171,8 @@ def oferecer(sessao, codigo: str, perguntar: Callable[[str], str], mostrar: Call
             mostrar(c(T(f"Não foi possível baixar {_descricao(item)}: {e}",
                         f"Could not download {_descricao(item)}: {e}"), "vermelho"))
             ok = False
+            _lembrar(sessao, T(f"o download de {_descricao(item)} não terminou ({e}). Use /baixar para tentar de novo",
+                               f"the {_descricao(item)} download did not finish ({e}). Use /baixar to try again"))
             break
     if entradas:
         try:
@@ -175,6 +181,8 @@ def oferecer(sessao, codigo: str, perguntar: Callable[[str], str], mostrar: Call
             mostrar(c(T(f"Os arquivos foram baixados, mas o manifesto não pôde ser atualizado: {e}",
                         f"The files were downloaded, but the manifest could not be updated: {e}"), "vermelho"))
             return False
+        if ok and isinstance(getattr(sessao, "avisos_extra", None), list):
+            sessao.avisos_extra[:] = [a for a in sessao.avisos_extra if "/baixar" not in a]
         prontos = {e.caminho.casefold() for e in entradas}
         sessao.faltando_extras = tuple(r for r in sessao.faltando_extras if r.casefold() not in prontos)
         mostrar(c(T(f"A impressão digital do Nomad mudou porque entraram o motor e o modelo. Nova impressão: "
@@ -182,6 +190,13 @@ def oferecer(sessao, codigo: str, perguntar: Callable[[str], str], mostrar: Call
                     f"Nomad's fingerprint changed because the engine and model were added. New fingerprint: "
                     f"{sessao.manifesto.impressao_digital}"), "cinza"))
     return ok
+
+
+def _lembrar(sessao, texto: str) -> None:
+    """O banner do chat limpa a tela: o aviso volta logo abaixo dele."""
+    avisos = getattr(sessao, "avisos_extra", None)
+    if isinstance(avisos, list) and texto not in avisos:
+        avisos.append(texto)
 
 
 def _descricao(item: baixador.Item) -> str:
