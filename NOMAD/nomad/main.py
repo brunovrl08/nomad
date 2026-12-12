@@ -387,7 +387,8 @@ class Chat:
                     while motor.esperar(0.2) == "carregando":
                         pass
             except KeyboardInterrupt:
-                self.escrever(T("A IA continua carregando em segundo plano.", "The AI keeps loading in the background."),
+                self.escrever(T("Espera interrompida. A IA continua carregando: pergunte de novo daqui a pouco.",
+                                "Wait interrupted. The AI keeps loading: ask again in a moment."),
                               "amarelo")
                 return False
         if motor.estado.situacao != "pronto":

@@ -100,7 +100,7 @@ class TestClassificar(unittest.TestCase):
         self.assertEqual(nomes[0], "nomad-P")
         self.assertIn("nomad-0", nomes)
         self.assertEqual(p.botoes[0].resposta, "1")
-        self.assertEqual(p.botoes[-1].resposta, "i")             # trocar o idioma
+        self.assertNotIn("i", [b.resposta for b in p.botoes])    # o idioma não fica no menu de edições
 
     def test_opcoes_entre_colchetes(self):
         p = ponte.classificar("[1] Exportar  [2] Apagar  (Enter cancela): ")
