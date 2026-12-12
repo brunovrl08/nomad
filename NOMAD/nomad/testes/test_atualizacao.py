@@ -525,7 +525,7 @@ class TestChatAtualizacao(unittest.TestCase):
     def test_pacote_assinado_e_atualizar(self):
         pacote = self.downloads / "NOMAD_9.9.9-teste.nomad"
         pacote.write_bytes(at.criar_pacote(self.zip_real("9.9.9-teste").read_bytes(), CHAVE_TESTE)[0])
-        texto = self.conversar("/empacotar x.zip", "/sair", edicao="d")
+        texto = self.conversar("/empacotar x.zip", "/sair")
         self.assertIn("Comando desconhecido", texto)                     # o /empacotar não existe mais
 
         texto = self.conversar(f'/atualizar "{pacote}"', "ATUALIZAR")
@@ -602,21 +602,18 @@ class TestChatAtualizacao(unittest.TestCase):
         novo = integridade.carregar_manifesto(self.raiz)
         self.assertEqual(integridade.estado_assinatura(novo, PUB_TESTE), "oficial")
 
-    def test_assinar_manifesto_no_nomad_d_nao_assina_o_codigo(self):
-        """A assinatura do autor só nasce no GitHub: o /assinar_manifesto gera um manifesto NÃO OFICIAL."""
-        (self.raiz / "nomad" / "extra_local.py").write_text("# mudança local\n", encoding="utf-8")
-        texto = self.conversar("/assinar_manifesto", "ASSINAR", edicao="d")
-        self.assertIn("Impressão digital NOVA", texto)
-        novo = integridade.carregar_manifesto(self.raiz)
-        self.assertTrue(integridade.verificar(self.raiz, novo).ok)
-        self.assertEqual(integridade.estado_assinatura(novo, PUB_TESTE), "ausente")
+    def test_assinar_manifesto_nao_existe(self):
+        """A assinatura do autor só nasce no GitHub, e o /assinar_manifesto foi retirado na 7.9."""
+        texto = self.conversar("/assinar_manifesto", "ASSINAR")
+        self.assertIn("Comando desconhecido", texto)
+        self.assertNadaMudou()
 
     def test_link_oficial_com_arquivo_trocado_e_recusado(self):
         self.configurar_link_oficial(self.LINK)
         falso, _ = at.criar_pacote(self.zip_real("9.9.9-teste").read_bytes(), b"chave do atacante".ljust(32, b"!"))
         for conteudo in (falso, self.zip_real("9.9.9-teste").read_bytes()):
             with self.subTest(tipo=conteudo[:4]):
-                texto = self.conversar_baixando(conteudo, "/atualizar", "1", "s", "NAO OFICIAL", "ATUALIZAR", edicao="d")
+                texto = self.conversar_baixando(conteudo, "/atualizar", "1", "s", "NAO OFICIAL", "ATUALIZAR")
                 self.assertIn("NÃO tem a assinatura oficial", texto)
                 self.assertNotIn("Nomad atualizado", texto)
                 self.assertNadaMudou()
@@ -633,7 +630,7 @@ class TestChatAtualizacao(unittest.TestCase):
             for respostas in (("1", "s"), ("2", self.LINK)):
                 with self.subTest(trecho=trecho, respostas=respostas):
                     texto = self.conversar_baixando(conteudo, "/atualizar", *respostas, "NAO OFICIAL",
-                                                    "ATUALIZAR", edicao="d")
+                                                    "ATUALIZAR")
                     self.assertIn("NADA FOI INSTALADO", texto)
                     self.assertIn(trecho, texto)
                     self.assertNadaMudou()

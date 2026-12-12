@@ -6,7 +6,7 @@ modelo dessa edição, o Nomad mostra o que vai baixar (tamanho e espaço livre)
 e pergunta. É uma ação de rede, então sempre pede confirmação.
 
 - Baixa só o necessário: o motor certo para este PC e o modelo da edição
-  escolhida (o nomad-P usa o Normal; o nomad-L, o Lite).
+  escolhida (o Nomad usa o Normal; o nomad-L, o Lite).
 - Recusou, cancelou ou falhou: o Nomad abre sem IA (nomad-0) e pergunta de
   novo na próxima abertura, no /versao ou com /baixar. O que já foi baixado
   fica guardado e o download continua de onde parou.
@@ -30,7 +30,7 @@ def versao_da_edicao(sessao, codigo: str) -> str | None:
     ed = edicoes.POR_CODIGO[codigo]
     if codigo == "0":
         return None
-    versao = sessao.escolha.recomendacao.versao if ed.desenvolvedor else ed.versao_ia
+    versao = ed.versao_ia
     return versao if versao in ("normal", "lite") else None
 
 

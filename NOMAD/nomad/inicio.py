@@ -25,13 +25,15 @@ arquivo plantado como "json.py" não substitui o módulo verdadeiro) e -B.
 Comandos (só o USUÁRIO aciona; nunca o LLM):
     iniciar_nomad.bat /status
     iniciar_nomad.bat /verificar_completo
-Só na distribuição de desenvolvedor (não há senha):
-    iniciar_nomad.bat /assinar_manifesto   (manifesto SEM assinatura oficial)
-    iniciar_nomad.bat /proteger            (só no modo portátil)
+    iniciar_nomad.bat /proteger            (só no modo portátil: permissões NTFS do HD)
     iniciar_nomad.bat /destravar           (só no modo portátil)
 
 Sem comando: verifica tudo, pede o consentimento e mostra o MENU de edições
-(nomad-P, nomad-L, nomad-0 e, na distribuição de desenvolvedor, nomad-D).
+(Nomad, nomad-L e nomad-0).
+
+Motor e modelo copiados de outra cópia (sem estar no manifesto) são aceitos
+se o SHA-256 bater com a lista oficial de downloads (nomad/downloads.json):
+o Nomad confere o arquivo inteiro uma vez e registra no manifesto.
 
 Com --janela (iniciar_nomad.bat --janela; no app instalado, o atalho): tudo numa janela
 gráfica de chat. Se a janela não puder abrir, o Nomad continua no terminal.
@@ -51,33 +53,19 @@ from typing import Mapping  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 PACOTE = "nomad"
-COMANDOS = ("/status", "/assinar_manifesto", "/verificar_completo", "/proteger", "/destravar", "/ajuda")
-COMANDOS_DE_MANUTENCAO = ("/assinar_manifesto", "/destravar")   # carregam o código sem verificar
-COMANDOS_DE_DESENVOLVEDOR = ("/assinar_manifesto", "/proteger", "/destravar")
+COMANDOS = ("/status", "/verificar_completo", "/proteger", "/destravar", "/ajuda")
+COMANDOS_DE_MANUTENCAO = ("/destravar",)   # carrega o código sem verificar (para destravar um HD protegido)
 FALTAS_TOLERADAS = ("motor", "modelo")       # baixados depois da instalação: faltar não impede de abrir
 
 
 def _como_resolver(mostrar) -> None:
-    """O que fazer quando o Nomad não pode abrir: depende de quem é o usuário (autor ou público) e do modo."""
-    if eh_desenvolvedor(RAIZ):
-        mostrar("• Se foi VOCÊ quem atualizou o Nomad agora: iniciar_nomad.bat /assinar_manifesto")
-        mostrar("• Se não foi: não use esta cópia. Copie o Nomad de novo a partir de uma cópia confiável.")
-    elif (RAIZ / "instalacao.json").is_file():
+    """O que fazer quando o Nomad não pode abrir: depende do modo (instalado ou portátil)."""
+    if (RAIZ / "instalacao.json").is_file():
         mostrar("• Use o programa Atualizar Nomad (menu Iniciar) para reparar, ou reinstale o Nomad")
         mostrar("  a partir da fonte oficial. Não use esta cópia enquanto isso.")
     else:
-        mostrar("• Não use este HD. Copie o Nomad de novo a partir da fonte oficial.")
-
-
-def eh_desenvolvedor(raiz: Path) -> bool:
-    """Distribuição de desenvolvedor? Decidido ANTES de carregar qualquer código, lendo (sem executar) a
-    linha DESENVOLVEDOR do distribuicao.py. Mesmo adulterada, ela só libera comandos que não criam versão
-    oficial nenhuma."""
-    try:
-        texto = (Path(raiz) / PACOTE / "distribuicao.py").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    return "\nDESENVOLVEDOR = True\n" in texto.replace("\r\n", "\n")
+        mostrar("• Use o Atualizar Nomad (nomad\\atualizar.py) para reparar, ou copie o Nomad de novo a partir")
+        mostrar("  da fonte oficial. Se foi você quem alterou o código, gere a cópia de novo com o construir.py.")
 
 
 # ---------------------------------------------------------------------------
@@ -162,17 +150,13 @@ def instalar_importador(raiz: Path, hashes: Mapping[str, str] | None) -> Importa
 # Fluxo principal
 # ---------------------------------------------------------------------------
 def _ajuda(mostrar) -> None:
-    dev = eh_desenvolvedor(RAIZ)
     mostrar("Uso: iniciar_nomad.bat [comando]")
-    mostrar("  (sem comando)         verifica o Nomad, pede consentimento e abre o menu ("
-            + ("P, L, D ou 0)" if dev else "P, L ou 0)"))
+    mostrar("  (sem comando)         verifica o Nomad, pede consentimento e abre o menu (Nomad, L ou 0)")
     mostrar("  /status               impressão digital, assinatura, modo e ID deste PC")
     mostrar("  /verificar_completo   confere TODOS os arquivos byte a byte (inclusive modelos)")
     mostrar("  --janela              abre a janela gráfica de chat (sem comando)")
-    if dev:
-        mostrar("  /assinar_manifesto    aceita os arquivos atuais (manifesto SEM assinatura oficial)")
-        mostrar("  /proteger             aplica as permissões NTFS no HD (só no modo portátil)")
-        mostrar("  /destravar            remove as permissões (só no modo portátil)")
+    mostrar("  /proteger             aplica as permissões NTFS no HD (só no modo portátil)")
+    mostrar("  /destravar            remove as permissões (só no modo portátil)")
 
 
 def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
@@ -180,8 +164,7 @@ def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
     na_janela = "--janela" in argv
     argv = [a for a in argv if a not in ("--janela", "--terminal")]
     comando = argv[0].strip().lower() if argv else ""
-    if comando and (comando not in COMANDOS
-                    or (comando in COMANDOS_DE_DESENVOLVEDOR and not eh_desenvolvedor(RAIZ))):
+    if comando and comando not in COMANDOS:
         mostrar(f"Comando desconhecido: {comando}")
         _ajuda(mostrar)
         return 2
@@ -271,18 +254,6 @@ def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
             mostrar(c(f"Não foi possível: {e}", "vermelho"))
             return 1
 
-    if comando == "/assinar_manifesto":
-        mostrar(c("MODO DE ASSINATURA: o código atual será usado sem verificação.", "amarelo"))
-        barra = terminal.BarraProgresso("Calculando")
-        try:
-            assinou = integridade.assinar(RAIZ, perguntar, mostrar, progresso=barra)
-        except integridade.ErroIntegridade as e:
-            barra.fim()
-            mostrar(c(f"Não foi possível assinar: {e}", "vermelho"))
-            return 1
-        barra.fim()
-        return 0 if assinou else 1
-
     # --- daqui em diante, o manifesto precisa existir e ser válido ---------
     if hashes is None:
         mostrar(c("O NOMAD NÃO VAI INICIAR: o manifesto de integridade está "
@@ -303,6 +274,7 @@ def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
     barra.fim()
     if not resultado.ok and comando != "/verificar_completo" and _so_faltando(resultado):
         resultado = _oferecer_reparo(manifesto, resultado, perguntar, mostrar, c) or resultado
+    manifesto, resultado = _aceitar_da_lista(manifesto, resultado, mostrar, c)
     resultado, faltando_extras = _tolerar_extras(resultado)
     if not resultado.ok:
         mostrar("")
@@ -384,8 +356,8 @@ def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
 
 
 def _menu_de_edicao(sessao, pc, perguntar, mostrar):
-    """Menu nomad-P / nomad-L / (nomad-D) / nomad-0. Devolve o código escolhido ou None."""
-    from nomad import distribuicao, edicoes, idioma, preferencias
+    """Menu Nomad / nomad-L / nomad-0. Devolve o código escolhido ou None."""
+    from nomad import edicoes, idioma, preferencias
 
     def alternar_idioma() -> None:
         novo = "pt" if idioma.ingles() else "en"
@@ -397,7 +369,7 @@ def _menu_de_edicao(sessao, pc, perguntar, mostrar):
 
     rec = sessao.escolha.recomendacao
     codigo = edicoes.menu(rec.versao, " · ".join(rec.motivos), perguntar, mostrar,
-                          lambda: distribuicao.DESENVOLVEDOR, alternar_idioma)
+                          alternar_idioma)
     return codigo
 
 
@@ -408,6 +380,49 @@ def _so_faltando(resultado) -> bool:
 
 def _eh_extra(p) -> bool:
     return p.tipo == "removido" and p.caminho.split("/", 1)[0].casefold() in FALTAS_TOLERADAS
+
+
+def _aceitar_da_lista(manifesto, resultado, mostrar, c):
+    """Motor e modelo copiados de outra cópia (ADICIONADOS, fora do manifesto) entram se o tamanho e o SHA-256
+    baterem com a lista oficial de downloads, que é parte do código verificado. Qualquer outro arquivo
+    adicionado continua impedindo a abertura."""
+    candidatos = [p for p in resultado.problemas
+                  if p.tipo == "adicionado" and p.caminho.split("/", 1)[0].casefold() in FALTAS_TOLERADAS]
+    if not candidatos:
+        return manifesto, resultado
+    try:
+        from nomad import baixador, integridade, terminal
+        lista = {i.destino.casefold(): i for i in baixador.carregar_lista(RAIZ).values()}
+    except (ImportError, Exception):  # noqa: BLE001 — sem a lista, nada é aceito
+        return manifesto, resultado
+    entradas, aceitos = [], set()
+    for p in candidatos:
+        item = lista.get(p.caminho.casefold())
+        arquivo = RAIZ / p.caminho
+        try:
+            if item is None or arquivo.is_symlink() or arquivo.stat().st_size != item.tamanho:
+                continue
+            barra = terminal.BarraProgresso("Conferindo " + p.caminho.rsplit("/", 1)[-1][:30])
+            contador = integridade._Contador(item.tamanho, barra)
+            tamanho, sha, blocos = integridade._calcular_hash(
+                arquivo, item.tamanho > integridade.LIMITE_ARQUIVO_GRANDE, integridade.TAMANHO_BLOCO, contador)
+            barra.fim()
+        except OSError:
+            continue
+        if (tamanho, sha) == (item.tamanho, item.sha256):
+            entradas.append(integridade.Entrada(p.caminho, tamanho, sha, blocos))
+            aceitos.add(p.caminho.casefold())
+    if not entradas:
+        return manifesto, resultado
+    try:
+        manifesto = baixador.registrar(RAIZ, manifesto, entradas)
+    except integridade.ErroIntegridade as e:
+        mostrar(c(f"Motor/modelo conferidos, mas o manifesto não pôde ser atualizado: {e}", "amarelo"))
+        return manifesto, resultado
+    mostrar(c(f"✓ {len(entradas)} arquivo(s) de motor/modelo conferido(s) com a lista oficial e aceito(s).", "verde"))
+    from dataclasses import replace
+    resto = tuple(p for p in resultado.problemas if p.caminho.casefold() not in aceitos)
+    return manifesto, replace(resultado, ok=not resto, problemas=resto)
 
 
 def _tolerar_extras(resultado):

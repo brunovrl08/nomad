@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 from nomad import NOME, VERSAO, idioma, ponte, terminal
@@ -97,7 +98,7 @@ class TestClassificar(unittest.TestCase):
     def test_menu_de_edicoes(self):
         p = ponte.classificar("Escolha (Enter = 1): ")
         nomes = [b.rotulo for b in p.botoes]
-        self.assertEqual(nomes[0], "nomad-P")
+        self.assertEqual(nomes, ["Nomad", "nomad-L", "nomad-0"])
         self.assertIn("nomad-0", nomes)
         self.assertEqual(p.botoes[0].resposta, "1")
         self.assertNotIn("i", [b.resposta for b in p.botoes])    # o idioma não fica no menu de edições
@@ -170,6 +171,32 @@ class TestPonte(unittest.TestCase):
         self.assertTrue(interrompido.wait(5))
         self.assertTrue(p.aguardar_fim(5))
 
+    def test_sugerir_botoes_e_seletor_so_para_a_proxima_pergunta(self):
+        p = ponte.Ponte()
+        respostas = []
+
+        def fluxo(perguntar, _m):
+            ponte.sugerir([("Item 1", "1"), ("Sair", "")])
+            respostas.append(perguntar("Número para desfazer: "))
+            ponte.sugerir(seletor="arquivo")
+            respostas.append(perguntar("Caminho do arquivo: "))
+            respostas.append(perguntar("Outra coisa: "))
+            return 0
+        p.iniciar(fluxo)
+        vistas = []
+        for resposta in ("1", "C:\\x.nomad", "y"):
+            self.assertTrue(esperar(lambda: p.esperando))
+            vistas.append(next(ev[2] for ev in eventos(p) if ev[0] == "pergunta"))
+            p.responder(resposta)
+            esperar(lambda: not p.esperando, 1)
+        self.assertTrue(p.aguardar_fim(5))
+        self.assertEqual([(b.rotulo, b.resposta) for b in vistas[0].botoes], [("Item 1", "1"), ("Sair", "")])
+        self.assertEqual((vistas[1].seletor, vistas[2].seletor, vistas[2].botoes), ("arquivo", None, ()))
+        self.assertIsNone(ponte.atual())                          # a ponte sai de cena quando o Nomad termina
+
+    def test_sugerir_fora_da_janela_nao_faz_nada(self):
+        ponte.sugerir([("x", "1")])                               # terminal: nenhum erro, nada muda
+
     def test_saida_substitui_o_console(self):
         p = ponte.Ponte()
         s = ponte.Saida(p)
@@ -223,7 +250,7 @@ class TestChatNaJanela(unittest.TestCase):
         self.assertTrue(esperar(lambda: p.esperando))
         e = p.estado()
         self.assertEqual((e["edicao"], e["cor"], e["idioma"], e["nome"], e["versao"]),
-                         ("nomad-P", "ciano", "pt", NOME, VERSAO))
+                         ("Nomad", "ciano", "pt", NOME, VERSAO))
         self.assertFalse(e["oficial"])                   # manifesto de teste, sem assinatura do GitHub
         self.assertNotIn("Qwen", repr(e))                # nunca o nome do modelo
         self.responder(p, "/status")
@@ -302,6 +329,11 @@ class TestJanelaDeVerdade(unittest.TestCase):
         except Exception:  # noqa: BLE001
             pass
         idioma.definir("pt")
+        # Os objetos do Tk só podem ser apagados na tarefa principal: solta tudo e recolhe AQUI.
+        # (Se o coletor de lixo os apagasse depois, numa tarefa de outro teste, o Tcl derrubaria o Python.)
+        self.j = self.raiz = self.p = None
+        import gc
+        gc.collect()
 
     def girar(self, condicao=lambda: False, segundos=3.0):
         limite = time.monotonic() + segundos
@@ -406,6 +438,33 @@ class TestJanelaDeVerdade(unittest.TestCase):
         finally:
             terminal.observador_progresso = None
         self.assertTrue(self.girar(lambda: not self.p.rodando))
+
+    def test_menu_mais_tem_os_outros_comandos(self):
+        recebidos = []
+        self.p.iniciar(lambda perguntar, _m: recebidos.append(perguntar("nomad> ", "chat")) or 0)
+        self.assertTrue(self.girar(lambda: self.j.pergunta is not None))
+        rotulos = [self.j.menu_mais.entrycget(i, "label") for i in range(self.j.menu_mais.index("end") + 1)]
+        self.assertIn("Baixar a IA", rotulos)
+        self.assertIn("Quarentena", rotulos)
+        self.j.menu_mais.invoke(rotulos.index("Histórico de ações"))
+        self.assertTrue(self.girar(lambda: not self.p.rodando))
+        self.assertEqual(recebidos, ["/historico"])
+
+    def test_seletor_de_arquivo(self):
+        recebidos = []
+
+        def fluxo(perguntar, _m):
+            ponte.sugerir(seletor="arquivo")
+            recebidos.append(perguntar("Caminho do arquivo: "))
+            return 0
+        self.p.iniciar(fluxo)
+        self.assertTrue(self.girar(lambda: self.j.pergunta is not None))
+        botoes = self.j.botoes.winfo_children()
+        self.assertEqual(botoes[0].cget("text"), "Escolher arquivo...")
+        with mock.patch("tkinter.filedialog.askopenfilename", return_value="/tmp/NOMAD_9.9.nomad"):
+            botoes[0].invoke()
+        self.assertTrue(self.girar(lambda: not self.p.rodando))
+        self.assertEqual(recebidos, [str(Path("/tmp/NOMAD_9.9.nomad"))])
 
     def test_fim_mostra_aviso_e_desliga_a_entrada(self):
         self.p.iniciar(lambda _p, _m: 1)

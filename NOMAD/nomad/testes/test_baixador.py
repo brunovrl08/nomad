@@ -301,3 +301,48 @@ class TestPrimeiraAbertura(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMotorCopiadoDeOutraCopia(Base):
+    """Motor e modelo copiados (sem estar no manifesto) entram se baterem com a lista oficial (inicio.py)."""
+
+    def preparar(self, conteudo_lista: bytes, conteudo_disco: bytes):
+        from nomad import inicio
+        (self.raiz / "nomad").mkdir()
+        (self.raiz / "nomad" / "x.py").write_text("x = 1\n")
+        m = integridade.gerar_manifesto(self.raiz)
+        integridade.salvar_manifesto(self.raiz, m)
+        it = item(conteudo_lista)
+        (self.raiz / "motor").mkdir()
+        (self.raiz / it.destino).write_bytes(conteudo_disco)
+        resultado = integridade.verificar(self.raiz, m)
+        travas = [mock.patch.object(inicio, "RAIZ", self.raiz),
+                  mock.patch.object(bx, "carregar_lista", lambda _r: {"motor_cuda": it})]
+        for t in travas:
+            t.start()
+            self.addCleanup(t.stop)
+        return inicio, m, resultado
+
+    def test_aceita_o_que_bate_com_a_lista(self):
+        inicio, m, resultado = self.preparar(b"motor oficial", b"motor oficial")
+        self.assertFalse(resultado.ok)                                   # "adicionado"
+        saida = []
+        m2, r2 = inicio._aceitar_da_lista(m, resultado, saida.append, lambda t, _c: t)
+        self.assertTrue(r2.ok)
+        self.assertIn("motor/koboldcpp.exe", m2.arquivos)
+        self.assertTrue(integridade.verificar(self.raiz, integridade.carregar_manifesto(self.raiz)).ok)
+        self.assertIn("conferido(s) com a lista oficial", "\n".join(saida))
+
+    def test_recusa_o_que_nao_bate(self):
+        inicio, m, resultado = self.preparar(b"motor oficial", b"motor TROCADO")
+        m2, r2 = inicio._aceitar_da_lista(m, resultado, lambda _t: None, lambda t, _c: t)
+        self.assertFalse(r2.ok)
+        self.assertNotIn("motor/koboldcpp.exe", m2.arquivos)
+
+    def test_arquivo_fora_de_motor_e_modelo_nunca_e_aceito(self):
+        inicio, m, _ = self.preparar(b"a", b"a")
+        (self.raiz / "nomad" / "virus.py").write_text("x\n")
+        resultado = integridade.verificar(self.raiz, m)
+        _, r2 = inicio._aceitar_da_lista(m, resultado, lambda _t: None, lambda t, _c: t)
+        self.assertFalse(r2.ok)
+        self.assertIn("nomad/virus.py", [p.caminho for p in r2.problemas])

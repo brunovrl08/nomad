@@ -2,6 +2,14 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 7.9
+
+- **Saiu o nomad-D**, junto com a distribuição de desenvolvedor e os comandos `/assinar_manifesto`, `/proteger` e `/destravar` do chat. Existe só a versão pública. No modo portátil, `iniciar_nomad.bat /proteger` e `/destravar` continuam existindo.
+- **O nomad-P agora se chama Nomad**: banner NOMAD, prompt `nomad>`, mesma cor ciano. O nomad-L e o nomad-0 continuam com esses nomes.
+- **Mais botões na janela:** menu "Mais" com os outros comandos; seletor de arquivo e de pasta no Atualizar Nomad e na exportação dos registros; Histórico e Quarentena com um botão por item. As confirmações fortes continuam digitadas.
+- Motor e modelo copiados de outra cópia são aceitos sozinhos se o SHA-256 bater com a lista oficial de downloads (o arquivo é conferido inteiro uma vez e entra no manifesto).
+- Para testar uma cópia do código: `python construir.py publica`.
+
 ## 7.8
 
 - **Programa Atualizar Nomad** (`nomad/atualizar.py`): funciona mesmo com o Nomad quebrado. Menu com versão oficial, outro link ou arquivo, outra instalação, voltar à versão anterior e reparar. Na janela, com botões.
