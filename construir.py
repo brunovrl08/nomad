@@ -1,28 +1,26 @@
 """
-Gera as duas distribuições do Nomad a partir do MESMO código-fonte.
+Gera o Nomad (a distribuição pública, a única desde a versão 7.9) a partir do código-fonte.
 
     python construir.py publica   [--saida PASTA]
-    python construir.py dev       [--saida PASTA]
 
 O que sai (na pasta "dist" ao lado deste arquivo, ou em --saida):
-    NOMAD_<versão>_<tipo>/NOMAD/...     a pasta pronta para testar, com um manifesto
+    NOMAD_<versão>_publica/NOMAD/...    a pasta pronta para testar, com um manifesto
                                         SEM assinatura (abre como NÃO OFICIAL)
-    NOMAD_<versão>_<tipo>.zip           o zip que o GitHub Actions assina (assinar.py); sem
+    NOMAD_<versão>_publica.zip          o zip que o GitHub Actions assina (assinar.py); sem
                                         manifesto: o pacote oficial leva a assinatura do código
 
-Distribuição PÚBLICA (o app que qualquer pessoa instala):
-- sem nomad/testes/ (os testes rodam no código-fonte, não no app);
-- distribuicao.DESENVOLVEDOR = False: edições P, L e 0; sem
-  /assinar_manifesto, /proteger e /destravar.
-Distribuição de DESENVOLVEDOR (para quem altera o Nomad): tudo, como no
-código-fonte. Não existe senha em nenhuma das duas.
+A distribuição pública não tem nomad/testes/ (os testes rodam no código-fonte, não no
+app) e tem só as edições Nomad, nomad-L e nomad-0. Não existe senha.
+
+Para testar com IA: copie as pastas motor/ e modelo/ para dentro da pasta gerada. O
+Nomad aceita sozinho os arquivos que batem com a lista oficial de downloads.
 
 Nas duas, só entram o código (nomad/) e os arquivos da raiz que o pacote de
 atualização aceita. Motor, modelos, Python, logs e quarentena nunca entram.
 
 Antes de terminar, o construir CONFERE a versão pública:
 - os testes não estão lá e a distribuição está marcada como pública;
-- o Nomad público carrega (main e inicio) e não oferece o nomad-D.
+- o Nomad público carrega (main e inicio) e só tem as edições Nomad, nomad-L e nomad-0.
 Se algo falhar, a pasta e o zip não são gerados.
 
 Este arquivo fica FORA da pasta NOMAD (não faz parte do app nem do manifesto).
@@ -43,7 +41,6 @@ AQUI = Path(__file__).resolve().parent
 ORIGEM = AQUI / "NOMAD"
 ARQUIVOS_RAIZ = ("iniciar_nomad.bat", "verificar_pc.bat", "README.md")
 PASTAS_FORA_DO_PUBLICO = ("nomad/testes",)
-LINHA_DEV = "DESENVOLVEDOR = True"
 LINHA_PUBLICA = "DESENVOLVEDOR = False"
 
 
@@ -77,25 +74,18 @@ def _arquivos_do_codigo(origem: Path, publica: bool) -> list[str]:
     return saida
 
 
-def _marcar_publica(raiz: Path) -> None:
-    p = raiz / "nomad" / "distribuicao.py"
-    texto = p.read_text(encoding="utf-8")
-    if texto.count(LINHA_DEV + "\n") != 1:
-        raise ErroConstrucao("a linha 'DESENVOLVEDOR = True' não está no formato esperado em distribuicao.py")
-    p.write_bytes(texto.replace(LINHA_DEV + "\n", LINHA_PUBLICA + "\n").encode("utf-8"))
-
-
 def conferir_publica(raiz: Path, python: str = sys.executable) -> None:
     """Lança ErroConstrucao se a versão pública tiver qualquer coisa só do desenvolvedor."""
     for rel in PASTAS_FORA_DO_PUBLICO:
         if (raiz / rel).exists():
             raise ErroConstrucao(f"{rel} não pode estar na versão pública")
     if LINHA_PUBLICA + "\n" not in (raiz / "nomad" / "distribuicao.py").read_text(encoding="utf-8"):
-        raise ErroConstrucao("distribuicao.py não foi marcado como público")
-    # O Nomad público precisa carregar e não pode oferecer o nomad-D.
+        raise ErroConstrucao("distribuicao.py não está marcado como público")
+    # O Nomad público precisa carregar e só ter as edições Nomad, nomad-L e nomad-0.
     teste = ("import sys; sys.dont_write_bytecode = True\n"
-             "import nomad.main, nomad.inicio, nomad.edicoes, nomad.sessao, nomad.distribuicao as d\n"
-             "assert d.DESENVOLVEDOR is False and d.edicoes_disponiveis() == ('p', 'l', '0')\n")
+             "import nomad.main, nomad.inicio, nomad.sessao, nomad.atualizar, nomad.distribuicao as d\n"
+             "from nomad import edicoes\n"
+             "assert d.DESENVOLVEDOR is False and edicoes.EDICOES == ('p', 'l', '0')\n")
     r = subprocess.run([python, "-B", "-c", teste], cwd=str(raiz), capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise ErroConstrucao("o Nomad público não carrega:\n" + (r.stderr or r.stdout)[-2000:])
@@ -122,9 +112,9 @@ def _zipar(raiz: Path, arquivos: list[str], destino: Path) -> None:
 
 def construir(tipo: str, saida: Path, origem: Path = ORIGEM) -> tuple[Path, Path]:
     """Devolve (pasta NOMAD gerada, zip)."""
-    if tipo not in ("publica", "dev"):
-        raise ErroConstrucao("tipo deve ser 'publica' ou 'dev'")
-    publica = tipo == "publica"
+    if tipo != "publica":
+        raise ErroConstrucao("só existe a distribuição pública ('publica')")
+    publica = True
     v = versao(origem)
     arquivos = _arquivos_do_codigo(origem, publica)
     nome = f"NOMAD_{v}_{tipo}"
@@ -137,9 +127,7 @@ def construir(tipo: str, saida: Path, origem: Path = ORIGEM) -> tuple[Path, Path
             alvo = raiz / rel
             alvo.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(origem / rel, alvo)
-        if publica:
-            _marcar_publica(raiz)
-            conferir_publica(raiz)
+        conferir_publica(raiz)
         zip_tmp = Path(tmp) / "pacote.zip"
         _zipar(raiz, arquivos, zip_tmp)
         _gerar_manifesto(raiz)
@@ -152,8 +140,8 @@ def construir(tipo: str, saida: Path, origem: Path = ORIGEM) -> tuple[Path, Path
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="Gera a distribuição pública ou de desenvolvedor do Nomad.")
-    ap.add_argument("tipo", choices=("publica", "dev"))
+    ap = argparse.ArgumentParser(description="Gera a distribuição pública do Nomad.")
+    ap.add_argument("tipo", choices=("publica",))
     ap.add_argument("--saida", type=Path, default=AQUI / "dist")
     args = ap.parse_args(argv)
     try:
@@ -165,7 +153,7 @@ def main(argv: list[str]) -> int:
     print(f"Pronto: {pasta}")
     print(f"Zip:    {zip_}")
     if args.tipo == "publica":
-        print("Conferido: sem testes, marcada como pública, sem nomad-D; o Nomad público carrega.")
+        print("Conferido: sem testes, marcada como pública, edições Nomad/L/0; o Nomad carrega.")
         print("Versão oficial: só o GitHub Actions assina este zip (ver PUBLICAR.md).")
     return 0
 

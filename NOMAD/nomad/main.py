@@ -1,17 +1,14 @@
 """
 Interface de chat do Nomad no terminal.
 
-- Abre com o banner da edição escolhida no menu (nomad-P, nomad-L ou nomad-D)
+- Abre com o banner da edição escolhida no menu (Nomad, nomad-L ou nomad-0)
   e, se houver problemas, avisos curtos abaixo dele.
-- Prompt "nomad-P> ", "nomad-L> " ou "nomad-D> ", cada um na cor da edição
+- Prompt "nomad> ", "nomad-L> " ou "nomad-0> ", cada um na cor da edição
   (vermelho no Modo de Emergência).
 - Linhas que começam com "/" são COMANDOS INTERNOS, tratados aqui em código.
   Eles só podem ser acionados pelo usuário, nunca pelo LLM.
-- Os comandos de manutenção só existem no nomad-D, e o nomad-D só existe na
-  distribuição de desenvolvedor (distribuicao.py). Não há senha: nenhum
-  comando cria uma versão oficial (isso só o GitHub do autor faz).
-- /proteger e /destravar só existem no modo portátil (HD); no app instalado
-  não fazem sentido (local.py).
+- Nenhum comando cria uma versão oficial (isso só o GitHub do autor faz).
+  O nomad-D e os comandos de desenvolvedor foram retirados na versão 7.9.
 - O resto é conversa com a IA (cerebro.py). O motor carrega em segundo plano
   enquanto o banner aparece; se o usuário escrever antes, o chat espera.
 - Interface em português ou inglês (/idioma).
@@ -33,8 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import (atualizador, baixador, banner, desempenho, distribuicao, edicoes, idioma, integridade, local,
-               preferencias, primeira_abertura, protecao_hd, sons, terminal, versoes)
+from . import (atualizador, baixador, banner, desempenho, edicoes, idioma, integridade, ponte, preferencias,
+               primeira_abertura, sons, terminal, versoes)
 from .catalogo import Nivel
 from .cerebro import Cerebro
 from .ferramentas import ErroFerramenta, contexto_padrao, criar_executores
@@ -60,16 +57,7 @@ class Comando:
     def descricao(self) -> str:
         return T(self.pt, self.en)
 
-    @property
-    def desenvolvedor(self) -> bool:
-        return self.nome in distribuicao.COMANDOS_DE_MANUTENCAO
-
     def existe(self, raiz: Path) -> bool:
-        """Comandos de manutenção só na distribuição de desenvolvedor; NTFS só no modo portátil."""
-        if self.nome in distribuicao.COMANDOS_DE_MANUTENCAO and not distribuicao.DESENVOLVEDOR:
-            return False
-        if self.nome in ("/proteger", "/destravar") and local.instalado(raiz):
-            return False
         return True
 
 
@@ -100,12 +88,6 @@ COMANDOS: tuple[Comando, ...] = (
     Comando("/historico", "ações feitas e o que dá para desfazer", "actions taken and what can be undone"),
     Comando("/limpar", "limpa a tela", "clears the screen"),
     Comando("/sair", "fecha o Nomad", "closes Nomad"),
-    # --- só no nomad-D (distribuição de desenvolvedor) ---
-    Comando("/assinar_manifesto", "aceita os arquivos atuais (manifesto SEM assinatura: versão não oficial)",
-            "accepts the current files (manifest WITHOUT signature: unofficial version)"),
-    Comando("/proteger", "aplica as permissões NTFS no HD", "applies the NTFS permissions to the drive"),
-    Comando("/destravar", "remove as permissões NTFS (para atualizar o Nomad)",
-            "removes the NTFS permissions (to update Nomad)"),
     Comando("/logs", "exporta ou apaga os registros deste PC", "exports or deletes this PC's logs"),
     # --- próximas etapas ---
 
@@ -180,14 +162,6 @@ class Chat:
             trabalho = time.monotonic() - inicio - (self._esperando - esperando_antes)
             if trabalho >= sons.DURACAO_MINIMA_FIM:
                 sons.tocar("fim")
-
-    @staticmethod
-    def _liberar_desenvolvedor() -> bool:
-        return distribuicao.DESENVOLVEDOR    # sem senha: o nomad-D só existe na distribuição de desenvolvedor
-
-    @property
-    def dev(self) -> bool:
-        return self.s.edicao.desenvolvedor
 
     # ------------------------------------------------------------ saída --
     def escrever(self, texto: str = "", cor: str | None = None) -> None:
@@ -330,14 +304,10 @@ class Chat:
                 self.escrever(T("Carregando a IA em segundo plano...", "Loading the AI in the background..."), "cinza")
 
     def _descer(self) -> None:
-        """A IA falhou ou ficou lenta: nomad-P → nomad-L → nomad-0 (no nomad-D, só a IA desce)."""
+        """A IA falhou ou ficou lenta: Nomad → nomad-L → nomad-0."""
         anterior = (self.s.escolha.versao, self.s.escolha.modelo_geral)
         abaixo = versoes.versao_abaixo(self.s.escolha.versao)
-        if self.dev:
-            self.s.versao_ia_dev = abaixo
-            self.s.reescolher_versao()
-        else:
-            self.s.definir_edicao("l" if abaixo == "lite" else "0")
+        self.s.definir_edicao("l" if abaixo == "lite" else "0")
         self._depois_de_trocar(anterior)
 
     def _oferecer_descer(self, motivo: str) -> None:
@@ -345,10 +315,7 @@ class Chat:
         abaixo = versoes.versao_abaixo(self.s.escolha.versao)
         if abaixo is None:
             return
-        if self.dev:
-            destino = T("a IA ", "the ") + self._nome_ia(abaixo) + T("", " AI")
-        else:
-            destino = "nomad-L" if abaixo == "lite" else T("o nomad-0 (sem IA)", "nomad-0 (no AI)")
+        destino = "nomad-L" if abaixo == "lite" else T("o nomad-0 (sem IA)", "nomad-0 (no AI)")
         resposta = self.perguntar(T(f"Quer passar para {destino}? [S/N] ", f"Switch to {destino}? [Y/N] "))
         if sim(resposta):
             self._descer()
@@ -439,8 +406,8 @@ class Chat:
 
     # --------------------------------------------------------- comandos --
     def _visiveis(self) -> dict[str, Comando]:
-        """Comandos que existem nesta edição (os de manutenção só no nomad-D)."""
-        return {n: c for n, c in POR_NOME.items() if c.existe(self.s.raiz) and (self.dev or not c.desenvolvedor)}
+        """Comandos que existem."""
+        return dict(POR_NOME)
 
     def comando(self, texto: str):
         partes = texto.split()
@@ -479,18 +446,12 @@ class Chat:
         self.escrever(T("COMANDOS", "COMMANDS"), "ciano")
         existentes = [c for c in COMANDOS if c.existe(self.s.raiz)]
         for c in existentes:
-            if c.etapa is None and not c.desenvolvedor and not c.apelido_de:
+            if c.etapa is None and not c.apelido_de:
                 self.escrever(f"  {(c.uso or c.nome):<44} {c.descricao}")
-        if self.dev:
-            self.escrever()
-            self.escrever(T("DESENVOLVEDOR (nomad-D)", "DEVELOPER (nomad-D)"), "magenta")
-            for c in existentes:
-                if c.etapa is None and c.desenvolvedor:
-                    self.escrever(f"  {(c.uso or c.nome):<44} {c.descricao}")
         self.escrever()
         self.escrever(T("Chegam nas próximas etapas:", "Coming in the next stages:"), "cinza")
         for c in existentes:
-            if c.etapa is not None and (self.dev or not c.desenvolvedor):
+            if c.etapa is not None:
                 self.escrever(f"  {c.nome:<44} {c.descricao} (" + T("Etapa", "Stage") + f" {c.etapa})", "cinza")
         self.escrever()
         self.escrever(T("Qualquer texto que não comece com / é uma mensagem para a IA.",
@@ -535,13 +496,12 @@ class Chat:
                 pass
 
         codigo = edicoes.menu(e.recomendacao.versao, " · ".join(e.recomendacao.motivos), self.perguntar,
-                              self.escrever, self._liberar_desenvolvedor, alternar_idioma)
+                              self.escrever, alternar_idioma)
         if codigo is None or codigo == self.s.edicao_codigo:
             self.escrever(T("Nada foi alterado.", "Nothing was changed."), "cinza")
             return None
         anterior = (e.versao, e.modelo_geral)
         primeira_abertura.oferecer(self.s, codigo, self.perguntar, self.escrever)   # falta o modelo? oferece baixar
-        self.s.versao_ia_dev = None
         self.s.definir_edicao(codigo)
         self._depois_de_trocar(anterior)
         self.abrir()
@@ -551,8 +511,8 @@ class Chat:
         """Baixa o motor e o modelo que faltam para a edição em uso (mesmo fluxo da primeira abertura)."""
         codigo = self.s.edicao_codigo
         if codigo == "0":
-            self.escrever(T("O nomad-0 não usa IA. Para usar a IA, escolha o nomad-P ou o nomad-L com /versao.",
-                            "nomad-0 does not use AI. To use the AI, choose nomad-P or nomad-L with /versao."))
+            self.escrever(T("O nomad-0 não usa IA. Para usar a IA, escolha o Nomad ou o nomad-L com /versao.",
+                            "nomad-0 does not use AI. To use the AI, choose Nomad or nomad-L with /versao."))
             return None
         try:
             faltam = primeira_abertura.itens_necessarios(self.s, codigo)
@@ -611,9 +571,6 @@ class Chat:
         if e.recomendacao.aguenta_moe:
             self.escrever(T("Este PC aguenta o modelo MoE (Qwen3.6 35B-A3B).",
                             "This PC can run the MoE model (Qwen3.6 35B-A3B)."), "cinza")
-        if self.dev:
-            self.escrever(T("Para trocar modelos, edite nomad/modelos.json e rode /assinar_manifesto.",
-                            "To change models, edit nomad/modelos.json and run /assinar_manifesto."), "cinza")
 
     def cmd_modo(self, args):
         valor = {"leigo": "leigo", "simples": "leigo", "simple": "leigo",
@@ -746,9 +703,20 @@ class Chat:
                             "Usage: /quarentena or /quarentena restaurar <id>"), "amarelo")
             return None
         self.escrever(q.listar())
-        if any(i.get("estado") == "isolado" for i in q.itens()):
+        isolados = [i for i in q.itens() if i.get("estado") == "isolado"]
+        if not isolados:
+            return None
+        if self.janela is None:
             self.escrever(T("Para devolver um arquivo: /quarentena restaurar <id>",
                             "To give a file back: /quarentena restaurar <id>"), "cinza")
+            return None
+        # Na janela: um botão por arquivo, sem precisar digitar o ID.
+        ponte.sugerir([(f"{Path(str(i.get('origem', ''))).name[:30]}", str(i.get("id"))) for i in isolados[-6:]]
+                      + [(T("Nenhum", "None"), "")])
+        escolhido = self.perguntar(T("Restaurar algum arquivo? ", "Restore any file? ")).strip()
+        if escolhido:
+            return self.cmd_quarentena(["restaurar", escolhido.lower()])
+        return None
 
     # ------------------------------------------- /desfazer e /historico --
     def _desfazer(self, entradas: list) -> None:
@@ -808,6 +776,9 @@ class Chat:
             estado = T("  [desfeito]", "  [undone]") if e.desfeito else ""
             self.escrever(f"  {n:>2}. " + T("pedido", "request") + f" {grupos[e.grupo]:<3} {e.data[5:16].replace('T', ' ')}  "
                           f"{e.resumo}{estado}", "cinza" if e.desfeito else None)
+        ultimos = [(n, e) for n, e in enumerate(entradas, 1) if not e.desfeito][-6:]
+        ponte.sugerir([(f"{n}. {e.resumo[:28]}", str(n)) for n, e in reversed(ultimos)]
+                      + [(T("Sair", "Leave"), "")])
         resposta = self.perguntar(T("Número para desfazer, P<n> para desfazer o pedido inteiro, Enter para sair: ",
                                     "Number to undo, P<n> to undo the whole request, Enter to leave: ")).strip().lower()
         if not resposta:
@@ -826,7 +797,7 @@ class Chat:
             return None
         self._desfazer(escolhidas)
 
-    # -------------------------------------------------------- só no nomad-D --
+    # ------------------------------------------------------------ /logs --
     def cmd_logs(self, _args):
         pasta = self.s.pc.pasta / "logs"
         arquivos = sorted(p for p in pasta.glob("*") if p.is_file() and not p.is_symlink()) if pasta.is_dir() else []
@@ -835,6 +806,7 @@ class Chat:
         resposta = self.perguntar(T("[1] Exportar  [2] Apagar  (Enter cancela): ",
                                     "[1] Export  [2] Delete  (Enter cancels): ")).strip()
         if resposta == "1":
+            ponte.sugerir(seletor="pasta")
             destino = Path(self.perguntar(T("Pasta para onde exportar (ex.: F:\\): ",
                                             "Folder to export to (e.g. F:\\): ")).strip().strip('"'))
             if not destino.is_absolute() or not destino.is_dir():
@@ -879,43 +851,6 @@ class Chat:
                                f" {em_uso} in use (e.g. the engine log) were kept.") if em_uso else ""), "verde")
         else:
             self.escrever(T("Nada foi feito.", "Nothing was done."))
-
-    # -------------------------------------------------------- só no nomad-D --
-    def cmd_assinar_manifesto(self, _args):
-        barra = terminal.BarraProgresso(T("Calculando", "Calculating"))
-        try:
-            assinou = integridade.assinar(self.s.raiz, self.perguntar, self.mostrar, progresso=barra)
-        except integridade.ErroIntegridade as erro:
-            barra.fim()
-            self.escrever(T("Não foi possível assinar: ", "Could not sign: ") + str(erro), "vermelho")
-            return None
-        barra.fim()
-        if assinou:
-            self.s.manifesto = integridade.carregar_manifesto(self.s.raiz)
-            self.escrever(T("Manifesto atualizado. Na próxima abertura, o Nomad confere tudo de novo.",
-                            "Manifest updated. Next time it opens, Nomad checks everything again."), "verde")
-
-    def cmd_proteger(self, _args):
-        try:
-            protecao_hd.aplicar_protecao(self.s.raiz, self.escrever)
-        except protecao_hd.ErroProtecao as erro:
-            self.escrever(T("Não foi possível proteger: ", "Could not protect: ") + str(erro), "vermelho")
-        self.s.protecao = protecao_hd.estado_protecao(self.s.raiz)
-        self.escrever(T("Proteção do HD: ", "Drive protection: ") + self.s.protecao)
-
-    def cmd_destravar(self, _args):
-        resposta = self.perguntar(T("Isso deixa o Nomad gravável por qualquer programa até você rodar /proteger. "
-                                    "Continuar? [S/N] ",
-                                    "This lets any program write to Nomad until you run /proteger. Continue? [Y/N] "))
-        if not sim(resposta):
-            self.escrever(T("Nada foi alterado.", "Nothing was changed."))
-            return None
-        try:
-            protecao_hd.remover_protecao(self.s.raiz, self.escrever)
-        except protecao_hd.ErroProtecao as erro:
-            self.escrever(T("Não foi possível: ", "Could not do it: ") + str(erro), "vermelho")
-        self.s.protecao = protecao_hd.estado_protecao(self.s.raiz)
-        self.escrever(T("Proteção do HD: ", "Drive protection: ") + self.s.protecao)
 
     def cmd_atualizar(self, _args):
         """Mesmo código do programa Atualizar Nomad (atualizador.py)."""

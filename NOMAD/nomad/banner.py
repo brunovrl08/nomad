@@ -33,9 +33,7 @@ BANNER_NORMAL = (
 )
 _TRACO = ("       ", "       ", "█████╗ ", "╚════╝ ", "       ", "       ")
 _LETRAS = {
-    "p": ("██████╗ ", "██╔══██╗", "██████╔╝", "██╔═══╝ ", "██║     ", "╚═╝     "),
     "l": ("██╗     ", "██║     ", "██║     ", "██║     ", "███████╗", "╚══════╝"),
-    "d": ("██████╗ ", "██╔══██╗", "██║  ██║", "██║  ██║", "██████╔╝", "╚═════╝ "),
     "0": (" ██████╗ ", "██╔═████╗", "██║██╔██║", "████╔╝██║", "╚██████╔╝", " ╚═════╝ "),
 }
 
@@ -48,9 +46,7 @@ ASCII_NORMAL = (
 )
 _TRACO_ASCII = ("     ", "     ", "_____", "_____", "     ")
 _LETRAS_ASCII = {
-    "p": (" ____  ", "|  _ \\ ", "| |_) |", "|  __/ ", "|_|    "),
     "l": (" _     ", "| |    ", "| |    ", "| |___ ", "|_____|"),
-    "d": (" ____  ", "|  _ \\ ", "| | | |", "| |_| |", "|____/ "),
     "0": ("  ___  ", " / _ \\ ", "| | | |", "| |_| |", " \\___/ "),
 }
 
@@ -62,6 +58,9 @@ def _montar(base: tuple[str, ...], traco: tuple[str, ...], letra: tuple[str, ...
 
 BANNERS = {c: _montar(BANNER_NORMAL, _TRACO, _LETRAS[c]) for c in _LETRAS}
 BANNERS_ASCII = {c: _montar(ASCII_NORMAL, _TRACO_ASCII, _LETRAS_ASCII[c]) for c in _LETRAS_ASCII}
+# A edição normal se chama só "Nomad": o banner é só NOMAD.
+BANNERS["p"] = tuple(l.rstrip() for l in BANNER_NORMAL)
+BANNERS_ASCII["p"] = tuple(l.rstrip() for l in ASCII_NORMAL)
 BANNER_LITE = BANNERS["l"]          # igual à referência "NOMAD-L" do documento do projeto
 
 

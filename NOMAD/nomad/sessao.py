@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import chave_publica, compatibilidade, desempenho, distribuicao, integridade as _integridade, local, \
+from . import chave_publica, compatibilidade, desempenho, integridade as _integridade, local, \
     preferencias, versoes
 from . import NOME
 from .edicoes import POR_CODIGO, Edicao
@@ -53,7 +53,6 @@ class Sessao:
     pastas: dict[str, str] = field(default_factory=dict)
     avisos_extra: list[str] = field(default_factory=list)
     edicao_codigo: str = "p"
-    versao_ia_dev: str | None = None        # no nomad-D: versão da IA escolhida com /versao (None = automática)
     faltando_extras: tuple[str, ...] = ()   # motor/modelos que ainda não foram baixados (não bloqueiam)
 
     # ------------------------------------------------------------------
@@ -62,15 +61,13 @@ class Sessao:
         return POR_CODIGO[self.edicao_codigo]
 
     def definir_edicao(self, codigo: str) -> None:
-        """Troca a edição (P, L ou D) e recalcula a versão da IA."""
+        """Troca a edição (Nomad, nomad-L ou nomad-0) e recalcula a versão da IA."""
         self.edicao_codigo = codigo
-        if codigo != "d":
-            self.versao_ia_dev = None
         self.reescolher_versao()
 
     def reescolher_versao(self) -> None:
         """Recalcula a versão da IA com o que está no HD agora."""
-        forcada = self.versao_ia_dev if self.edicao.desenvolvedor else self.edicao.versao_ia
+        forcada = self.edicao.versao_ia
         self.escolha = versoes.escolher(self.raiz, self.compat.hardware, self.config, forcada)
 
     @property
@@ -79,8 +76,8 @@ class Sessao:
 
     @property
     def edicao_exibida(self) -> Edicao:
-        """Sem IA, o nomad-P e o nomad-L aparecem como nomad-0 (o nomad-D continua nomad-D)."""
-        if self.emergencia and not self.edicao.desenvolvedor:
+        """Sem IA, o Nomad e o nomad-L aparecem como nomad-0."""
+        if self.emergencia:
             return POR_CODIGO["0"]
         return self.edicao
 
@@ -116,10 +113,6 @@ class Sessao:
             avisos.append((T(f"⚠ Faltam {len(self.faltando_extras)} arquivo(s) de motor ou modelo: use /baixar "
                              "para baixar.", f"⚠ {len(self.faltando_extras)} engine or model file(s) missing: use "
                              "/baixar to download."), "amarelo"))
-        if (not self.instalado and self.protecao in ("inativa", "parcial") and not self.na_raiz_do_sistema
-                and self.edicao.desenvolvedor):
-            avisos.append((T(f"⚠ Proteção do HD {self.protecao}: use /proteger",
-                             f"⚠ Drive protection {self.protecao}: use /proteger"), "amarelo"))
         for a in (*self.escolha.avisos, *self.compat.alertas, *self.avisos_extra):
             avisos.append((f"⚠ {a}", "amarelo"))
         if self.escolha.versao == "emergencia":
@@ -146,9 +139,7 @@ class Sessao:
                           "invalida": T("ASSINATURA INVÁLIDA", "INVALID SIGNATURE")}[assinatura],
                        "verde" if assinatura == "oficial" else "vermelho"))
         pt, en = local.descricao(self.raiz)
-        linhas.append((T("  Execução: ", "  Running: ") + T(pt, en) + " · "
-                       + (T("distribuição de desenvolvedor", "developer distribution") if distribuicao.DESENVOLVEDOR
-                          else T("distribuição pública", "public distribution")), None))
+        linhas.append((T("  Execução: ", "  Running: ") + T(pt, en), None))
         if not self.instalado:
             linhas.append((T("  Proteção do HD: ", "  Drive protection: ") + self.protecao
                            + (T(" (Nomad no disco do Windows: modo de teste)", " (Nomad on the Windows disk: test mode)")
@@ -252,7 +243,7 @@ def montar(raiz: Path, manifesto: Manifesto, integridade: ResultadoVerificacao, 
     porteiro, aviso_porteiro = criar_porteiro(raiz)
     config = versoes.carregar_config(raiz)
     compat = compatibilidade.obter(raiz, pc.pasta, pc.id, mostrar)
-    escolha = versoes.escolher(raiz, compat.hardware, config, "normal")   # nomad-P até o menu escolher
+    escolha = versoes.escolher(raiz, compat.hardware, config, "normal")   # Nomad (normal) até o menu escolher
     medida = desempenho.garantir(raiz, pc.pasta, mostrar)
     modo = preferencias.ler(pc.pasta, "modo") or "leigo"
     sessao = Sessao(raiz, manifesto, integridade, pc, protecao, alertas_raiz, compat, config, escolha, medida,

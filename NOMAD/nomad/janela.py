@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+from pathlib import Path
 from typing import Callable
 
 from . import NOME, VERSAO, ponte, terminal
@@ -127,6 +128,15 @@ class Janela:
             b = self._botao(self.barra_comandos, "", lambda c=chave: self.comando_rapido(c))
             b.pack(side="left", padx=(0, 6))
             self.btn_comandos[chave] = b
+        # "Mais": os outros comandos, para não precisar digitar nenhum
+        self.btn_mais = tk.Menubutton(self.barra_comandos, text="", bg=BOTAO, fg=TEXTO, activebackground=BOTAO_ATIVO,
+                                      activeforeground=TEXTO, relief="flat", bd=0, padx=12, pady=4, font=self.fonte_ui,
+                                      highlightthickness=0, disabledforeground=DESLIGADO, cursor="hand2")
+        self.menu_mais = tk.Menu(self.btn_mais, tearoff=0, bg=PAINEL, fg=TEXTO, activebackground=BOTAO_ATIVO,
+                                 activeforeground=TEXTO, font=self.fonte_ui, bd=0)
+        self.btn_mais.configure(menu=self.menu_mais)
+        self.btn_mais.pack(side="left", padx=(0, 6))
+        self.btn_comandos["mais"] = self.btn_mais
         self.lbl_ia = tk.Label(self.barra_comandos, bg=PAINEL, fg=CORES["cinza"], font=self.fonte_ui)
         self.lbl_ia.pack(side="right")
 
@@ -291,6 +301,12 @@ class Janela:
             w.destroy()
         if pergunta.botoes:
             self.botoes.pack(side="bottom", fill="x")
+        if pergunta.seletor:
+            self.botoes.pack(side="bottom", fill="x")
+            rotulo = T("Escolher pasta...", "Choose folder...") if pergunta.seletor == "pasta" \
+                else T("Escolher arquivo...", "Choose file...")
+            self._botao(self.botoes, rotulo, lambda t=pergunta.seletor: self.escolher_caminho(t),
+                        cor=CORES["ciano"]).pack(side="left", padx=(0, 6), pady=(2, 2))
         for b in pergunta.botoes:
             self._botao(self.botoes, b.rotulo, lambda r=b.resposta, t=b.rotulo: self.enviar(r, eco=t),
                         cor=CORES.get(b.cor or "")).pack(side="left", padx=(0, 6), pady=(2, 2))
@@ -387,8 +403,36 @@ class Janela:
         e = self.p.estado()
         comando = {"status": "/status", "edicao": "/versao", "atualizar": "/atualizar",
                    "idioma": "/idioma " + ("pt" if e.get("idioma") == "en" else "en"),
-                   "modo": "/modo " + ("leigo" if e.get("modo") == "tecnico" else "tecnico")}[chave]
+                   "modo": "/modo " + ("leigo" if e.get("modo") == "tecnico" else "tecnico")}.get(chave, chave)
         self.enviar(comando)
+
+    def _montar_menu_mais(self) -> None:
+        self.menu_mais.delete(0, "end")
+        for pt, en, comando in (("Baixar a IA", "Download the AI", "/baixar"),
+                                ("Desfazer a última ação", "Undo the last action", "/desfazer"),
+                                ("Histórico de ações", "Action history", "/historico"),
+                                ("Quarentena", "Quarantine", "/quarentena"),
+                                ("Nova conversa", "New conversation", "/nova"),
+                                ("Modelos de IA", "AI models", "/modelo"),
+                                ("Modo simulação (liga/desliga)", "Simulation mode (on/off)", "/simular"),
+                                ("Sons (liga/desliga)", "Sounds (on/off)", "/som"),
+                                ("Registros deste PC", "This PC's logs", "/logs"),
+                                ("Ajuda", "Help", "/ajuda"),
+                                ("Limpar a tela", "Clear the screen", "/limpar"),
+                                ("Sair", "Exit", "/sair")):
+            self.menu_mais.add_command(label=T(pt, en), command=lambda c=comando: self.comando_rapido(c))
+
+    def escolher_caminho(self, tipo: str) -> None:
+        """Seletor do Windows para arquivo (.nomad/.zip) ou pasta: a resposta é o caminho escolhido."""
+        from tkinter import filedialog
+        if tipo == "pasta":
+            caminho = filedialog.askdirectory(parent=self.raiz, title=T("Escolha a pasta", "Choose the folder"))
+        else:
+            caminho = filedialog.askopenfilename(parent=self.raiz, title=T("Escolha o arquivo", "Choose the file"),
+                                                 filetypes=[(T("Pacote do Nomad", "Nomad package"), "*.nomad *.zip"),
+                                                            (T("Todos os arquivos", "All files"), "*.*")])
+        if caminho:
+            self.enviar(str(Path(caminho)), eco=str(Path(caminho)))
 
     def parar(self) -> None:
         if self.p.parar():
@@ -464,6 +508,8 @@ class Janela:
         b["modo"].configure(text=T("Modo técnico", "Technical mode") if e["modo"] != "tecnico"
                             else T("Modo leigo", "Simple mode"))
         b["atualizar"].configure(text=T("Atualizar", "Update"))
+        b["mais"].configure(text=T("Mais ▾", "More ▾"))
+        self._montar_menu_mais()
         self.btn_enviar.configure(text=T("Enviar", "Send"))
         self.btn_parar.configure(text=T("Parar", "Stop"))
         self.btn_cancelar.configure(text=T("Cancelar", "Cancel"))

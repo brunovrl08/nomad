@@ -26,7 +26,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Callable
 
-from . import NOME, VERSAO, distribuicao, edicoes, idioma
+from . import NOME, VERSAO, edicoes, idioma
 
 # ---------------------------------------------------------------------------
 # Texto com cores ANSI → segmentos com etiquetas (tags) da janela
@@ -140,6 +140,7 @@ class Botao:
 class Pergunta:
     tipo: str                       # chat | digitado | sim_nao | opcoes | texto
     botoes: tuple[Botao, ...] = field(default_factory=tuple)
+    seletor: str | None = None      # "arquivo" ou "pasta": a janela oferece o seletor do Windows
 
     @property
     def espera_voce(self) -> bool:
@@ -173,9 +174,8 @@ def classificar(rotulo: str, tipo: str | None = None) -> Pergunta:
         return Pergunta("sim_nao", (Botao("Yes" if ingles else "Sim", "sim", "verde"),
                                     Botao("No" if ingles else "Não", "não", "vermelho")))
     if _MENU_EDICAO.search(texto):
-        disponiveis = distribuicao.edicoes_disponiveis()
         botoes = [Botao(edicoes.POR_CODIGO[c].nome, n, edicoes.POR_CODIGO[c].cor)
-                  for n, c in (("1", "p"), ("2", "l"), ("3", "d"), ("0", "0")) if c in disponiveis]
+                  for n, c in (("1", "p"), ("2", "l"), ("0", "0"))]
         return Pergunta("opcoes", tuple(botoes))       # só as edições: o idioma fica no botão de baixo
     opcoes = [Botao(m.group(2).strip().rstrip(":"), m.group(1).lower()) for m in _OPCAO.finditer(texto)]
     if len(opcoes) >= 2:
@@ -195,6 +195,14 @@ _atual: "Ponte | None" = None
 def atual() -> "Ponte | None":
     """A ponte da janela aberta (None no terminal)."""
     return _atual
+
+
+def sugerir(botoes: list[tuple[str, str]] | None = None, seletor: str | None = None) -> None:
+    """Botões (rótulo, resposta) ou seletor de arquivo/pasta para a PRÓXIMA pergunta, só na janela.
+    No terminal não faz nada: a pergunta continua aceitando a resposta digitada."""
+    p = _atual
+    if p is not None and p._thread is threading.current_thread():
+        p._sugestao = (tuple(Botao(r, v) for r, v in (botoes or ())), seletor)
 
 
 class Saida:
@@ -234,6 +242,7 @@ class Ponte:
         self.fonte_estado: Callable[[], dict] | None = None     # o chat informa edição, idioma, IA...
         self.fechar_ao_terminar = False                         # True depois do /sair
         self.codigo_saida: int | None = None
+        self._sugestao: tuple | None = None                     # (botões, seletor) para a próxima pergunta
 
     # ------------------------------------------------------------ saída --
     def escrever(self, texto: str) -> None:
@@ -257,6 +266,10 @@ class Ponte:
             except queue.Empty:
                 break
         pergunta = classificar(sem_ansi(rotulo), tipo)
+        sugestao, self._sugestao = self._sugestao, None
+        if sugestao and pergunta.tipo not in ("chat", "digitado"):
+            botoes, seletor = sugestao
+            pergunta = Pergunta("opcoes" if botoes else pergunta.tipo, botoes or pergunta.botoes, seletor)
         with self._trava:
             self._esperando = True
         self.eventos.put(("pergunta", segmentos(rotulo), pergunta))
@@ -327,7 +340,10 @@ class Ponte:
                 self.escrever(f"\x1b[91mErro inesperado no Nomad ({type(e).__name__}).\x1b[0m\n")
                 codigo = 1
             finally:
+                global _atual
                 self.codigo_saida = codigo
+                if _atual is self:
+                    _atual = None
                 self.eventos.put(("terminou", codigo))
 
         self._thread = threading.Thread(target=rodar, name="nomad-nucleo", daemon=True)

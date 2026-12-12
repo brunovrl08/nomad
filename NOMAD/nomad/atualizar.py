@@ -27,7 +27,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DO_ATUALIZADOR = frozenset(f"nomad/{n}" for n in (
     "__init__.py", "atualizar.py", "atualizador.py", "atualizacao.py", "integridade.py", "ed25519.py",
     "chave_publica.py", "reparo.py", "baixador.py", "fonte_oficial.json", "downloads.json", "terminal.py",
-    "idioma.py", "protecao_hd.py", "distribuicao.py"))
+    "idioma.py", "protecao_hd.py", "distribuicao.py", "ponte.py", "edicoes.py"))
 
 
 def principal(argv: list[str]) -> int:

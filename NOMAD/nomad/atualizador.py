@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import VERSAO, atualizacao, baixador, chave_publica, distribuicao, integridade, protecao_hd, reparo, terminal
+from . import VERSAO, atualizacao, baixador, chave_publica, integridade, ponte, protecao_hd, reparo, terminal
 from .idioma import T, sim
 
 FECHAR = "fechar"          # o Nomad que está aberto foi trocado: precisa fechar e abrir de novo
@@ -126,6 +126,7 @@ class Atualizador:
 
     # ------------------------------------------------- [2] outro link --
     def outro(self, destino: Destino) -> str | None:
+        ponte.sugerir(seletor="arquivo")                 # na janela: botão "Escolher arquivo..."
         origem = self.perguntar(T("Link do GitHub ou caminho completo do arquivo .nomad/.zip (Enter cancela): ",
                                   "GitHub link or full path of the .nomad/.zip file (Enter cancels): "))
         origem = origem.strip().strip('"')
@@ -145,6 +146,7 @@ class Atualizador:
 
     # ------------------------------------------- [3] outra instalação --
     def _outra_instalacao(self) -> Destino | None:
+        ponte.sugerir(seletor="pasta")                   # na janela: botão "Escolher pasta..."
         caminho = self.perguntar(T("Caminho da pasta do Nomad a atualizar (ex.: E:\\NOMAD): ",
                                    "Path of the Nomad folder to update (e.g. E:\\NOMAD): "))
         try:
@@ -371,12 +373,6 @@ class Atualizador:
                                      if len(itens) > 8 else ""))
             self.escrever(T("  Motor, modelos, logs, quarentena e configurações não serão tocados.",
                             "  Engine, models, logs, quarantine and settings will not be touched."), "cinza")
-            if distribuicao.DESENVOLVEDOR and destino.local and atualizacao.eh_pacote_publico(conteudo):
-                self.escrever(T("  ⚠ Este pacote é a versão PÚBLICA: esta cópia perde o nomad-D e os comandos de "
-                                "manutenção. A sua versão de desenvolvedor se atualiza pelo construir.py.",
-                                "  ⚠ This package is the PUBLIC version: this copy loses nomad-D and the "
-                                "maintenance commands. Your developer version is updated with construir.py."),
-                              "amarelo")
             confirmacao = self.perguntar(T("Para atualizar, digite ATUALIZAR: ", "To update, type UPDATE: ")).strip()
             if confirmacao not in ("ATUALIZAR", "UPDATE"):
                 self.escrever(T("Atualização cancelada. Nada foi alterado.", "Update cancelled. Nothing was changed."))

@@ -4,14 +4,14 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: Etapa D do aplicativo · versão 7.8**
+> **Estado atual: versão 7.9 (sem o nomad-D; o nomad-P agora se chama Nomad; mais botões na janela)**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
 > - Etapa 4: tela de abertura (banner), interface do chat e comandos internos.
 > - Etapa 4.5: atualização do Nomad por pacote assinado (`/atualizar`).
 > - Etapa 5: a IA conversa (motor KoboldCpp + Qwen), ciclo de ferramentas pelo porteiro, defesas contra prompt injection, listar e ler arquivos.
-> - Extra: três edições (nomad-P, nomad-L, nomad-D), menu de abertura, português e inglês (`/idioma`), atualização de outra cópia do Nomad.
+> - Extra: três edições (hoje: Nomad, nomad-L e nomad-0), menu de abertura, português e inglês (`/idioma`), atualização de outra cópia do Nomad.
 > - Etapa 6: ferramentas de arquivos completas, Lixeira, quarentena, logs, `/desfazer`, `/historico`, `/simular` e `/logs`.
 > - Etapa 7.0: processos (listar, detalhes, encerrar), detector de mineradoras e detector de ransomware. Persistência, configurações do sistema e `/diagnostico` chegam na 7.1 e 7.2.
 > - **Etapa A (7.4):** modo instalado ou portátil, manifesto assinado pelo autor, distribuição pública separada da de desenvolvedor (`construir.py`). Ver "Aplicativo: etapa A" abaixo.
@@ -32,11 +32,12 @@ Created by: brunovrl08
 ## Como testar
 
 1. Instale o **Python 3.12 (64 bits)** de python.org, só para os testes desta fase. Nas etapas C e E o Python portátil passa a vir com o app.
-2. Extraia o zip numa pasta **vazia**. Nunca extraia por cima de uma versão antiga. Ficam lado a lado a pasta `NOMAD` e o `construir.py`.
+2. Extraia o zip do código numa pasta **vazia**. Nunca extraia por cima de uma versão antiga. Ficam lado a lado a pasta `NOMAD` e o `construir.py`.
 3. Dê dois cliques em `NOMAD\nomad\testes\rodar_testes.bat`. O esperado é `OK` no final.
-4. Dê dois cliques em `NOMAD\iniciar_nomad.bat`. O Nomad confere os próprios arquivos e pede seu consentimento. Ele vai aparecer como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
-5. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` dentro de `NOMAD` (ao lado de `iniciar_nomad.bat`) e abra de novo. Apague o arquivo para voltar ao modo portátil.
-6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.8_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
+4. Monte a cópia para testar: `python construir.py publica`. Ela fica em `dist\NOMAD_7.9_publica\NOMAD`, já com o manifesto.
+5. Para testar com IA, copie as pastas `motor` e `modelo` para dentro dessa pasta. O Nomad confere esses arquivos com a lista oficial de downloads e aceita sozinho os que baterem.
+6. Abra com `.\iniciar_nomad.bat --janela` (dentro de `dist\NOMAD_7.9_publica\NOMAD`). Ela aparece como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
+7. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` ao lado de `iniciar_nomad.bat` e abra de novo. Apague o arquivo para voltar ao modo portátil.
 
 Alguns testes podem aparecer como `skipped`, e isso é esperado:
 
@@ -81,7 +82,7 @@ O Nomad não procura versões novas sozinho: só quando você usa o Atualizar No
 
 Depois do consentimento e da escolha da edição, se faltarem o motor de IA ou o modelo dessa edição, o Nomad mostra o que vai baixar (tamanho e espaço livre) e pergunta antes, porque usa a internet.
 
-- **Só o necessário:** o motor certo para o PC (com CUDA, sem CUDA ou para PC antigo) e o modelo da edição escolhida: o Normal (Qwen3.5 9B Q4_K_M) no nomad-P e o Lite (Qwen3.5 4B Q4_K_M) no nomad-L. Um modelo da mesma versão que já esteja na pasta `modelo` conta, e nada é baixado de novo.
+- **Só o necessário:** o motor certo para o PC (com CUDA, sem CUDA ou para PC antigo) e o modelo da edição escolhida: o Normal (Qwen3.5 9B Q4_K_M) no Nomad e o Lite (Qwen3.5 4B Q4_K_M) no nomad-L. Um modelo da mesma versão que já esteja na pasta `modelo` conta, e nada é baixado de novo.
 - **Lista oficial:** `nomad/downloads.json` diz o endereço, o tamanho e o SHA-256 de cada arquivo. Ela faz parte do código, então também é coberta pela assinatura do GitHub. O motor vem das releases do KoboldCpp no GitHub; os modelos, do Hugging Face, num commit fixo.
 - **Segurança:** só HTTPS e só GitHub e Hugging Face, inclusive nos redirecionamentos. Cada arquivo só entra no Nomad se o tamanho e o SHA-256 baterem com a lista; antes disso, nada é executado.
 - **Retomada:** o download fica em `config/baixando/` e continua de onde parou se a internet cair, se você clicar em Cancelar ou se fechar o Nomad.
@@ -97,14 +98,15 @@ O Python portátil (Python 3.12.10 "embeddable" de python.org, com o SHA-256 con
 
 Para abrir na janela: num terminal dentro da pasta `NOMAD`, rode `iniciar_nomad.bat --janela`. No app instalado (etapa E), o atalho já abre a janela, sem terminal. Se a janela não puder abrir, o Nomad continua no terminal e avisa.
 
-- **Barra de cima:** só a edição (nomad-P, nomad-L ou nomad-0, na cor dela), se a versão é OFICIAL ou NÃO OFICIAL, o idioma (PT ou EN) e o nome com a versão (ex.: Nomad 7.6). O nome do modelo de IA aparece só no `/modelo`.
+- **Barra de cima:** só a edição (Nomad, nomad-L ou nomad-0, na cor dela), se a versão é OFICIAL ou NÃO OFICIAL, o idioma (PT ou EN) e o nome com a versão (ex.: Nomad 7.6). O nome do modelo de IA aparece só no `/modelo`.
 - **Conversa:** as mesmas cores do terminal, em fonte de largura fixa.
-- **Botões conforme a pergunta:** Sim/Não, as edições no menu de abertura, opções como Exportar/Apagar. Confirmações fortes (CONCORDO, ATUALIZAR, APAGAR LOGS, NAO OFICIAL e o número de itens) continuam **digitadas**: nunca viram botão.
+- **Botões conforme a pergunta:** Sim/Não, as edições no menu de abertura, opções como Exportar/Apagar. Confirmações fortes (CONCORDO, ATUALIZAR, APAGAR LOGS, NAO OFICIAL, VOLTAR e o número de itens) continuam **digitadas**: nunca viram botão.
 - **O Nomad espera você:** quando há uma pergunta, a área de resposta fica amarela e pisca uma vez.
 - **Resposta ao vivo:** a resposta da IA aparece enquanto ela escreve. As limpezas de sempre continuam (sem códigos de controle, sem emojis), e o raciocínio e as ações da IA nunca aparecem por esse caminho.
 - **Parar:** enquanto o Nomad trabalha (inclusive a IA respondendo), o botão Parar faz o mesmo que o Ctrl+C: interrompe só aquela tarefa, e o chat continua.
 - **Barra de progresso** de verdade, com o tempo que falta e um botão Cancelar.
-- **Botões de comando:** Status, Edição, Idioma, Modo técnico/leigo e Atualizar. Eles só digitam o comando para você; todos os comandos `/` continuam funcionando digitados.
+- **Botões de comando:** Status, Edição, Idioma, Modo técnico/leigo, Atualizar e o menu **Mais** (Baixar a IA, Desfazer, Histórico, Quarentena, Nova conversa, Modelos, Simulação, Sons, Registros, Ajuda, Limpar e Sair). Eles só digitam o comando para você; todos os comandos `/` continuam funcionando digitados.
+- **Sem digitar caminhos nem números (7.9):** "Outro arquivo" e "Outra instalação" do Atualizar Nomad e a exportação dos registros abrem o seletor de arquivo ou pasta do Windows; o Histórico mostra as últimas ações como botões; a Quarentena mostra um botão por arquivo isolado.
 - **Fechar no X** com uma tarefa rodando pergunta antes. O motor da IA fecha junto.
 
 A janela é só uma interface: o núcleo, o porteiro e os comandos são os mesmos do terminal. Nenhum botão executa nada por conta própria.
@@ -125,16 +127,15 @@ Para abrir, dê dois cliques em `iniciar_nomad.bat`. A abertura segue esta ordem
 
 | Edição | Para quem | IA | Cor |
 |---|---|---|---|
-| **nomad-P** | todos (versão normal) | modelo da versão Normal | ciano |
+| **Nomad** | todos (versão normal; antes "nomad-P") | modelo da versão Normal | ciano |
 | **nomad-L** | todos, em PCs mais fracos | modelo da versão Lite | verde |
-| **nomad-D** | desenvolvedor (só na distribuição de desenvolvedor) | a melhor que o PC aguentar | magenta |
 | **nomad-0** | sem IA (Modo de Emergência) | nenhuma | vermelho |
 
-- O menu marca a edição **recomendada** para o PC (Enter escolhe ela). Escolher o nomad-P num PC fraco pede confirmação.
-- No menu, `I` troca o idioma (português ou inglês).
-- **Os comandos de manutenção só existem no nomad-D**, e o nomad-D só existe na distribuição de desenvolvedor. No nomad-P e no nomad-L eles nem aparecem no `/ajuda` e são tratados como desconhecidos. Não existe senha: nenhum comando cria uma versão oficial.
-- O prompt é `nomad-P>`, `nomad-L>`, `nomad-D>` ou `nomad-0>`, na cor da edição.
-- Quando a IA não pode rodar (PC fraco, modelo ausente, falha ao carregar), o nomad-P e o nomad-L viram **nomad-0**. Se a IA falhar no meio do uso, o Nomad oferece descer: nomad-P → nomad-L → nomad-0. O nomad-D continua nomad-D (em vermelho), para não perder os comandos de manutenção.
+- O menu marca a edição **recomendada** para o PC (Enter escolhe ela). Escolher o Nomad num PC fraco pede confirmação.
+- No menu, `I` troca o idioma (português ou inglês). Na janela, use o botão English/Português da barra de baixo.
+- O nomad-D (desenvolvedor) foi retirado na versão 7.9. Não existe senha: nenhum comando cria uma versão oficial.
+- O prompt é `nomad>`, `nomad-L>` ou `nomad-0>`, na cor da edição.
+- Quando a IA não pode rodar (PC fraco, modelo ausente, falha ao carregar), o Nomad e o nomad-L viram **nomad-0**. Se a IA falhar no meio do uso, o Nomad oferece descer: Nomad → nomad-L → nomad-0.
 - Porteiro, permissões, quarentena, logs e autoproteção são **iguais nas três**.
 
 Linhas que começam com `/` são **comandos** e só você pode acioná-los, nunca a IA. Todo o resto é conversa com a IA.
@@ -143,23 +144,21 @@ Linhas que começam com `/` são **comandos** e só você pode acioná-los, nunc
 |---|---|
 | `/ajuda` | lista os comandos desta edição |
 | `/status` · `/status completo` | integridade, impressão digital, este PC, edição, IA, modelo, desempenho |
-| `/versao` | abre o mesmo menu da abertura para trocar de edição (P, L, 0 e, na distribuição de desenvolvedor, D) |
+| `/versao` | abre o mesmo menu da abertura para trocar de edição (Nomad, nomad-L ou nomad-0) |
 | `/idioma pt\|en` | português ou inglês (a IA também passa a responder no idioma escolhido) |
 | `/som [ligar\|desligar]` | sons de aviso do Windows: um quando o Nomad pede confirmação, outro quando termina uma tarefa (ligado por padrão) |
 | `/modelo` | modelos do `modelos.json` e qual está em uso |
 | `/modo leigo` · `/modo tecnico` | jeito de explicar (fica salvo para este PC) |
-| `/atualizar [link ou arquivo]` | atualiza este Nomad ou outra cópia (outro HD ou pasta) e baixa os arquivos que estiverem faltando |
+| `/atualizar [link ou arquivo]` | o mesmo menu do Atualizar Nomad: versão oficial, outro link ou arquivo, outra instalação, voltar, reparar |
+| `/baixar` | baixa o motor e o modelo de IA desta edição |
 | `/pensamento [mostrar\|esconder]` | mostra ou esconde o raciocínio da IA |
 | `/nova` | começa uma conversa nova (a IA esquece a anterior) |
 | `/limpar` · `/sair` | limpa a tela · fecha |
 | `/logs` | exporta ou apaga os registros deste PC (apagar pede confirmação forte) |
-| **Só no nomad-D (distribuição de desenvolvedor):** | |
-| `/assinar_manifesto` | aceita os arquivos atuais (manifesto **sem** assinatura: a cópia fica NÃO OFICIAL) |
-| `/proteger` · `/destravar` | permissões NTFS do HD (só no modo portátil) |
 
 Os outros comandos do projeto (`/quarentena`, `/diagnostico`, `/relatorio`...) já aparecem no `/ajuda`, com a etapa em que vão chegar.
 
-Para sair, use `/sair` ou aperte **Ctrl+C duas vezes**.
+Para sair, use `/sair` ou aperte **Ctrl+C duas vezes**. Na janela, todos esses comandos também estão nos botões da barra de baixo e no menu **Mais**.
 
 ### Idioma
 
@@ -175,7 +174,7 @@ O Nomad descobre sozinho como está rodando (`nomad/local.py`):
 
 | Modo | Como ele sabe | O que muda |
 |---|---|---|
-| **instalado** | existe `instalacao.json` ao lado da pasta `nomad\` (o instalador cria, na etapa E) | sem permissões NTFS, sem bloqueio de autorun, sem inspeção da raiz da unidade; `/proteger` e `/destravar` não existem; o aviso de consentimento fala "instalado neste computador" |
+| **instalado** | existe `instalacao.json` ao lado da pasta `nomad\` (o instalador cria, na etapa E) | sem permissões NTFS, sem bloqueio de autorun, sem inspeção da raiz da unidade; `iniciar_nomad.bat /proteger` e `/destravar` não existem; o aviso de consentimento fala "instalado neste computador" |
 | **portátil** | não existe esse arquivo | igual às versões anteriores, no HD |
 
 O `instalacao.json` fica fora do manifesto. No HD protegido, a raiz é somente leitura, então um vírus não consegue criar esse arquivo para desligar a proteção do HD. Porteiro, quarentena, logs e integridade são iguais nos dois modos.
@@ -192,7 +191,7 @@ O manifesto agora pode levar a **assinatura do autor** (Ed25519) sobre o código
 
 Quem assina:
 - **Só o GitHub Actions** do repositório oficial assina, depois da aprovação do autor (`assinar.py`). O pacote leva a assinatura do código. Depois de um `/atualizar` oficial, o manifesto refeito no PC recebe essa assinatura e continua OFICIAL.
-- **`/assinar_manifesto` no nomad-D** não assina: gera um manifesto sem assinatura, para testes locais.
+- O `construir.py` gera cópias com manifesto **sem** assinatura, para testes locais (NÃO OFICIAL).
 
 Limite honesto: um vírus que consiga gravar na pasta do Nomad pode apagar a assinatura junto com o código. Nesse caso o Nomad abre, mas mostra **NÃO OFICIAL** em vermelho na abertura e no `/status`. Por isso, se aparecer NÃO OFICIAL numa cópia que era oficial, reinstale pela fonte oficial.
 
@@ -200,26 +199,19 @@ Limite honesto: um vírus que consiga gravar na pasta do Nomad pode apagar a ass
 
 No app, o motor e o modelo chegam depois da instalação. Se **só** eles estiverem faltando, o Nomad oferece baixar e, se você recusar, abre sem IA (nomad-0) com um aviso; o `/status` lista o que falta. Arquivos **alterados** ou **adicionados** continuam impedindo a abertura, como sempre.
 
-### Distribuição pública e de desenvolvedor
+### Distribuição (só a pública, desde a 7.9)
 
-O código-fonte é um só. O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera as duas:
+O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera o Nomad a partir do código-fonte:
 
 ```
-python construir.py publica     → dist\NOMAD_7.8_publica\NOMAD  e  dist\NOMAD_7.8_publica.zip
-python construir.py dev         → dist\NOMAD_7.8_dev\NOMAD      e  dist\NOMAD_7.8_dev.zip
+python construir.py publica     → dist\NOMAD_7.9_publica\NOMAD  e  dist\NOMAD_7.9_publica.zip
 ```
 
-| | Pública (o app de todo mundo) | Desenvolvedor (só sua) |
-|---|---|---|
-| Edições | P, L, 0 | P, L, D, 0 |
-| `/assinar_manifesto`, `/proteger`, `/destravar` | não existem | no nomad-D |
-| Testes (`nomad\testes`) | não vão | vão |
+A pasta já tem um manifesto **sem** assinatura (NÃO OFICIAL), para testar. O zip é o que o GitHub Actions assina. Os testes (`nomad\testes`) não vão para o app. Antes de terminar, o `construir.py` **confere** que os testes não estão lá e que o Nomad carrega só com as edições Nomad, nomad-L e nomad-0. Se algo falhar, nada é gerado.
 
-Antes de terminar, o `construir.py publica` **confere** que os testes não estão lá, que a distribuição está marcada como pública e que o Nomad público carrega sem oferecer o nomad-D. Se algo falhar, nada é gerado.
+O nomad-D, a distribuição de desenvolvedor e os comandos `/assinar_manifesto`, `/proteger` e `/destravar` do chat foram retirados na 7.9. No modo portátil (HD), `iniciar_nomad.bat /proteger` e `iniciar_nomad.bat /destravar` continuam existindo.
 
 **Publicar uma versão oficial:** só pelo GitHub. Veja `PUBLICAR.md` na raiz do repositório.
-
-**Atenção:** se você rodar `/atualizar` pela fonte oficial na sua cópia de desenvolvedor, ela vira pública (perde o nomad-D). O Nomad avisa antes. A sua cópia de desenvolvedor se atualiza extraindo o código novo.
 
 ---
 
@@ -335,7 +327,7 @@ Velocidade e falhas:
 
 ## Sem senha
 
-O Nomad não tem senha. As versões **oficiais** só são assinadas pelo GitHub do autor, com a aprovação dele (ver "Atualização do Nomad"), e nenhum comando do Nomad consegue criar uma. O nomad-D e os comandos de manutenção existem só na distribuição de desenvolvedor, para quem quiser alterar o Nomad; o que sai de lá aparece sempre como **NÃO OFICIAL**.
+O Nomad não tem senha. As versões **oficiais** só são assinadas pelo GitHub do autor, com a aprovação dele (ver "Atualização do Nomad"), e nenhum comando do Nomad consegue criar uma. Quem quiser alterar o Nomad usa o código-fonte do GitHub e o `construir.py`; o que sai daí aparece sempre como **NÃO OFICIAL**.
 
 ---
 
@@ -343,13 +335,7 @@ O Nomad não tem senha. As versões **oficiais** só são assinadas pelo GitHub 
 
 1. **Assinar (só o GitHub):** quando o autor cria uma tag `vX.Y`, o GitHub Actions roda os testes num Windows, gera a versão pública e, **depois da aprovação do autor**, assina o pacote `NOMAD_X.Y.nomad` (Ed25519) e publica nas [Releases](https://github.com/brunovrl08/nomad/releases). A chave secreta existe só como segredo do GitHub. Nenhum PC consegue criar um pacote oficial. Passo a passo em `PUBLICAR.md`.
 2. **Fonte oficial:** fica em `nomad/fonte_oficial.json` (`brunovrl08/nomad`), dentro do código assinado.
-3. **Atualizar (qualquer pessoa, sem senha):** rode `/atualizar`. Primeiro o Nomad pergunta **onde** atualizar:
-   - **[1] Aqui:** este Nomad (no fim ele fecha para abrir a versão nova);
-   - **[2] Outro local:** o caminho de outra cópia (ex.: `E:\NOMAD`, de outro HD). Antes, a cópia é **verificada**: se falhar na integridade, nada é feito. A versão comparada é a dela, o backup e o histórico ficam nela, o manifesto dela é refeito e este Nomad continua aberto.
-
-   Depois pergunta de onde vem a versão:
-   - **S (oficial):** lista as Releases do repositório oficial e baixa só a versão mais nova. **Só instala se tiver a assinatura do autor**, conferida com a chave pública gravada no código. Se alguém trocar o arquivo, o Nomad recusa.
-   - **N (não oficial, só no nomad-D por enquanto):** mostra um aviso em vermelho e pede o link do GitHub (repositório ou arquivo de Release de outra pessoa) ou o caminho completo do arquivo (`.nomad` ou `.zip`). Antes de instalar, mostra o aviso de novo e exige que você **digite NAO OFICIAL**. Na etapa D, qualquer pessoa poderá instalar versões não oficiais desse jeito.
+3. **Atualizar (qualquer pessoa, sem senha):** use o programa Atualizar Nomad ou o `/atualizar` (o mesmo menu; veja "Atualizar Nomad" acima). Versões oficiais só são instaladas se tiverem a assinatura do autor, conferida com a chave pública gravada no código. Versões não oficiais (link do GitHub de outra pessoa ou arquivo `.nomad`/`.zip`) só depois do aviso em vermelho e de você **digitar NAO OFICIAL**.
 
    `/atualizar <link ou arquivo>` também funciona. Um pacote com a assinatura oficial é reconhecido como oficial; qualquer outro é tratado como não oficial.
 
@@ -443,9 +429,9 @@ Para trocar um modelo:
 
 1. Coloque o `.gguf` na pasta indicada.
 2. Ajuste o `arquivo` no `modelos.json`.
-3. Rode `/assinar_manifesto`.
+3. Gere a cópia de novo com `python construir.py publica` (o modelo que não está na lista oficial de downloads precisa entrar no manifesto: copie-o para a pasta antes de rodar o `construir.py`, ou ele vai impedir a abertura).
 
-A versão da IA vem da edição escolhida no menu: nomad-P usa a Normal, nomad-L usa a Lite e nomad-D usa a melhor que o PC aguentar.
+A versão da IA vem da edição escolhida no menu: o Nomad usa a Normal e o nomad-L usa a Lite.
 
 ### Desempenho (`pcs/<id>/desempenho.json`)
 
@@ -509,16 +495,12 @@ Estes comandos só podem ser acionados por você, nunca pela IA. Rode-os no Prom
 |---|---|
 | `iniciar_nomad.bat /status` | impressão digital, estado da proteção e ID do PC |
 | `iniciar_nomad.bat /verificar_completo` | confere tudo byte a byte |
-| `iniciar_nomad.bat /assinar_manifesto` | aceita os arquivos atuais como oficiais (exige digitar `ASSINAR`) |
 | `iniciar_nomad.bat /proteger` | aplica as permissões NTFS (só no HD externo) |
 | `iniciar_nomad.bat /destravar` | remove as permissões, para atualizar o Nomad |
 
 **Para atualizar o Nomad no HD:**
 
-1. Rode `/destravar`.
-2. Troque os arquivos.
-3. Rode `/assinar_manifesto` e anote a nova impressão digital.
-4. Rode `/proteger`.
+Use o Atualizar Nomad: ele libera o HD, atualiza e protege de novo sozinho. Anote a nova impressão digital que ele mostra no fim.
 
 ---
 
@@ -591,10 +573,10 @@ NOMAD/
     ├── sessao.py            ← estado da sessão e conteúdo do /status
     ├── preferencias.py      ← preferências por PC (versão, modo leigo/técnico)
     ├── chave_publica.py     ← chave pública que confere a assinatura do GitHub
-    ├── distribuicao.py      ← pública ou de desenvolvedor
+    ├── distribuicao.py      ← marca da distribuição pública (a única desde a 7.9)
     ├── local.py             ← instalado ou portátil
     ├── atualizacao.py       ← /atualizar (pacote assinado, GitHub Releases, outro local)
-    ├── edicoes.py           ← nomad-P, nomad-L, nomad-D e o menu de abertura
+    ├── edicoes.py           ← Nomad, nomad-L, nomad-0 e o menu de abertura
     ├── idioma.py            ← português e inglês
     ├── ed25519.py           ← assinatura digital das atualizações (Python puro)
     ├── fonte_oficial.json   ← repositório oficial do Nomad no GitHub (brunovrl08/nomad)

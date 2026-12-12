@@ -33,27 +33,30 @@ class MotorParado:
 
 class TestBanner(unittest.TestCase):
     def test_referencias_exatas_e_credito_alinhado(self):
-        # NOMAD-L é exatamente a referência do documento do projeto; P e D seguem o mesmo desenho.
+        # NOMAD-L é exatamente a referência do documento do projeto; o Nomad (normal) é só NOMAD.
         self.assertEqual(banner.BANNERS["l"][0], "███╗   ██╗ ██████╗ ███╗   ███╗ █████╗ ██████╗        ██╗")
         self.assertEqual(banner.BANNERS["l"][4], "██║ ╚████║╚██████╔╝██║ ╚═╝ ██║██║  ██║██████╔╝       ███████╗")
-        for edicao in ("p", "l", "d", "0"):
+        self.assertEqual(banner.BANNERS["p"], tuple(l.rstrip() for l in banner.BANNER_NORMAL))
+        self.assertNotIn("d", banner.BANNERS)                       # o nomad-D foi retirado
+        for edicao in ("p", "l", "0"):
             with self.subTest(edicao=edicao):
                 linhas, largura = banner.linhas_do_banner(edicao, unicode=True)
-                self.assertEqual(largura, 62 if edicao == "0" else 61)
+                self.assertEqual(largura, {"p": 46, "l": 61, "0": 62}[edicao])
                 self.assertTrue(linhas[-1].endswith("Created by: brunovrl08"))
                 self.assertEqual(len(linhas[-1]), largura)          # termina na mesma coluna do banner
                 self.assertTrue(all(l.startswith(banner.BANNER_NORMAL[i][:44]) for i, l in enumerate(linhas[:6])))
 
     def test_versao_ascii_mantem_o_credito(self):
-        for edicao in ("p", "l", "d", "0"):
+        for edicao in ("p", "l", "0"):
             linhas, largura = banner.linhas_do_banner(edicao, unicode=False)
             self.assertTrue(all(ord(c) < 128 for l in linhas for c in l))
             self.assertTrue(linhas[-1].endswith("Created by: brunovrl08"))
             self.assertEqual(len(linhas[-1]), largura)
 
     def test_prompts_e_cores_diferentes(self):
-        self.assertEqual([banner.prompt(c) for c in "pld0"], ["nomad-P> ", "nomad-L> ", "nomad-D> ", "nomad-0> "])
-        self.assertEqual(len({edicoes.POR_CODIGO[c].cor for c in "pld0"}), 4)
+        self.assertEqual([banner.prompt(c) for c in "pl0"], ["nomad> ", "nomad-L> ", "nomad-0> "])
+        self.assertEqual([edicoes.POR_CODIGO[c].nome for c in "pl0"], ["Nomad", "nomad-L", "nomad-0"])
+        self.assertEqual(len({edicoes.POR_CODIGO[c].cor for c in "pl0"}), 3)
         self.assertEqual(edicoes.POR_CODIGO["0"].cor, "vermelho")
 
     def test_tela_inicial_com_a_versao(self):
@@ -75,7 +78,7 @@ class TestBanner(unittest.TestCase):
 
     def test_mostrar_so_o_banner(self):
         saida = []
-        banner.mostrar("d", False, saida.append, limpar=False)
+        banner.mostrar("l", False, saida.append, limpar=False)
         self.assertEqual(len(saida), 6 if not banner.suporta_unicode() else 7)
         self.assertIn("Created by: brunovrl08", saida[-1])
 
@@ -84,16 +87,11 @@ class TestMenu(unittest.TestCase):
     def tearDown(self):
         idioma.definir("pt")
 
-    def menu(self, respostas, recomendada="normal", d_disponivel=True):
-        fila, saida, pedidos = list(respostas), [], []
-
-        def liberar():
-            pedidos.append(1)
-            return d_disponivel
-
+    def menu(self, respostas, recomendada="normal"):
+        fila, saida = list(respostas), []
         codigo = edicoes.menu(recomendada, "motivo", lambda _p: fila.pop(0) if fila else (_ for _ in ()).throw(EOFError()),
-                              saida.append, liberar, lambda: idioma.definir("pt" if idioma.ingles() else "en"))
-        return codigo, "\n".join(saida), pedidos
+                              saida.append, lambda: idioma.definir("pt" if idioma.ingles() else "en"))
+        return codigo, "\n".join(saida), []
 
     def test_escolhas(self):
         self.assertEqual(self.menu([""])[0], "p")                       # Enter = recomendada
@@ -101,14 +99,12 @@ class TestMenu(unittest.TestCase):
         self.assertEqual(self.menu([""], recomendada="emergencia")[0], "0")
         self.assertEqual(self.menu(["0"])[0], "0")
         self.assertEqual(self.menu(["2"])[0], "l")
-        codigo, texto, pedidos = self.menu(["3"])
-        self.assertEqual((codigo, len(pedidos)), ("d", 1))              # confere se o nomad-D existe aqui
-        self.assertIn("nomad-D", texto)
-
-    def test_d_indisponivel_volta_ao_menu(self):
-        codigo, texto, pedidos = self.menu(["3", "2"], d_disponivel=False)
-        self.assertEqual((codigo, len(pedidos)), ("l", 1))
-        self.assertIsNone(self.menu(["3"], d_disponivel=False)[0])       # desistiu (fim da entrada)
+        self.assertEqual(self.menu(["nomad"])[0], "p")
+        codigo, texto, _ = self.menu(["3", "d", "2"])                   # o nomad-D não existe mais
+        self.assertEqual(codigo, "l")
+        self.assertNotIn("nomad-D", texto)
+        self.assertIn("Nomad", texto)
+        self.assertIsNone(self.menu(["3"])[0])                           # desistiu (fim da entrada)
 
     def test_p_em_pc_fraco_pede_confirmacao(self):
         self.assertEqual(self.menu(["1", "n", "2"], recomendada="lite")[0], "l")
@@ -178,14 +174,14 @@ class TestChat(unittest.TestCase):
     def test_abertura_e_saida(self):
         codigo, prompts, texto = self.conversar("/sair")
         self.assertEqual(codigo, 0)
-        self.assertEqual(prompts, ["nomad-P> "])
+        self.assertEqual(prompts, ["nomad> "])
         self.assertIn("Created by: brunovrl08", texto)
         self.assertNotIn("INTEGRIDADE", texto)          # nada de painel de status na abertura
         self.assertIn("Até mais", texto)
 
     def test_status(self):
         _, _, texto = self.conversar("/status", "/sair")
-        for trecho in ("INTEGRIDADE", self.sessao.manifesto.impressao_digital, "ESTE PC", "nomad-P", "IA: Normal",
+        for trecho in ("INTEGRIDADE", self.sessao.manifesto.impressao_digital, "ESTE PC", "Nomad · versão normal", "IA: Normal",
                        "RTX 2060", "2.500 MB/s"):
             self.assertIn(trecho, texto)
         self.assertNotIn("Qwen", texto)            # o nome do modelo só aparece no /modelo
@@ -206,11 +202,11 @@ class TestChat(unittest.TestCase):
         self.assertIn("A quarentena está vazia", texto)
         self.assertIn("/diagnostico chega na Etapa 7", texto)
         for escondido in ("/assinar_manifesto", "/empacotar", "/proteger", "/destravar", "DESENVOLVEDOR"):
-            self.assertNotIn(escondido, texto)                             # só existem no nomad-D
+            self.assertNotIn(escondido, texto)                             # o nomad-D foi retirado
         self.assertIn("/logs", texto)                                      # o /logs é de todo mundo
 
-    def test_comandos_de_manutencao_nao_existem_fora_do_d(self):
-        for edicao in ("p", "l"):
+    def test_comandos_de_manutencao_nao_existem(self):
+        for edicao in ("p", "l", "0"):
             self.sessao.definir_edicao(edicao)
             for cmd in ("/assinar_manifesto", "/empacotar x.zip", "/proteger", "/destravar"):
                 with self.subTest(edicao=edicao, cmd=cmd):
@@ -219,18 +215,12 @@ class TestChat(unittest.TestCase):
                     self.assertNotIn("senha", texto.lower())
                     self.assertNotIn("Você quis dizer /assinar", texto)
 
-    def test_nomad_d(self):
-        self.sessao.definir_edicao("d")
-        _, prompts, texto = self.conversar("/ajuda", "/sair")
-        self.assertEqual(prompts[0], "nomad-D> ")
-        self.assertIn("DESENVOLVEDOR (nomad-D)", texto)
-        self.assertIn("/assinar_manifesto", texto)
-        self.assertNotIn("/empacotar", texto)                             # a assinatura só existe no GitHub
-
-    def test_versao_d_sem_senha(self):
+    def test_nomad_d_nao_existe_mais(self):
         _, prompts, texto = self.conversar("/versao", "3", "/sair")
+        self.assertNotIn("nomad-D", texto)
         self.assertNotIn("SENHA", texto.upper())
-        self.assertEqual(prompts[-1], "nomad-D> ")
+        self.assertIn("Opção inválida", texto)
+        self.assertEqual(prompts[-1], "nomad> ")
 
     def test_idioma(self):
         _, prompts, texto = self.conversar("/idioma en", "/ajuda", "/stauts", "/sair")
@@ -265,7 +255,7 @@ class TestChat(unittest.TestCase):
         self.assertNotIn("/versao p", texto)
         self.assertEqual(prompts[2], "nomad-L> ")
         self.assertIn("Agora: nomad-L · IA Lite", texto)
-        self.assertEqual(prompts[-1], "nomad-P> ")                           # Enter = recomendada (P)
+        self.assertEqual(prompts[-1], "nomad> ")                             # Enter = recomendada (Nomad)
         _, _, texto = self.conversar("/versao", "x", "1", "/sair")
         self.assertIn("Opção inválida", texto)
         self.assertIn("Nada foi alterado", texto)
@@ -302,13 +292,6 @@ class TestChat(unittest.TestCase):
         (self.raiz / "motor" / "koboldcpp.exe").write_bytes(b"adulterado")
         _, _, texto = self.conversar("/status completo", "/sair")
         self.assertIn("problema(s) de integridade", texto)
-
-    def test_assinar_pelo_chat(self):
-        self.sessao.definir_edicao("d")
-        (self.raiz / "nomad" / "novo.json").write_text(json.dumps({}), encoding="utf-8")
-        _, _, texto = self.conversar("/assinar_manifesto", "ASSINAR", "/sair")
-        self.assertIn("Impressão digital NOVA", texto)
-        self.assertIn("nomad/novo.json", texto)
 
 
 def prompts_do_sistema() -> str:

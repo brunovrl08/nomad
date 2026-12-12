@@ -190,14 +190,11 @@ class TestPacoteComAssinaturaDoCodigo(unittest.TestCase):
 
 
 class TestDistribuicaoPublica(unittest.TestCase):
-    def setUp(self):
-        trava = mock.patch.object(distribuicao, "DESENVOLVEDOR", False)
-        trava.start()
-        self.addCleanup(trava.stop)
+    """Desde a 7.9 só existe a distribuição pública: Nomad, nomad-L e nomad-0."""
 
     def menu(self, *respostas):
         fila, saida = list(respostas), []
-        codigo = edicoes.menu("normal", "ok", lambda _p: fila.pop(0), saida.append, lambda: True, lambda: None)
+        codigo = edicoes.menu("normal", "ok", lambda _p: fila.pop(0), saida.append, lambda: None)
         return codigo, "\n".join(saida)
 
     def test_menu_sem_nomad_d(self):
@@ -206,34 +203,15 @@ class TestDistribuicaoPublica(unittest.TestCase):
         self.assertNotIn("nomad-D", texto)
         self.assertEqual(texto.count("Opção inválida. Digite 1, 2 ou 0."), 3)
 
-    def test_menu_com_nomad_d_na_dev(self):
-        with mock.patch.object(distribuicao, "DESENVOLVEDOR", True):
-            self.assertEqual(self.menu("3")[0], "d")
+    def test_so_a_distribuicao_publica(self):
+        self.assertIs(distribuicao.DESENVOLVEDOR, False)
+        self.assertEqual(edicoes.EDICOES, ("p", "l", "0"))
+        self.assertNotIn("d", edicoes.POR_CODIGO)
 
     def test_comandos(self):
-        self.assertEqual(distribuicao.edicoes_disponiveis(), ("p", "l", "0"))
-        raiz = Path(tempfile.mkdtemp(prefix="nomad_cmd_"))
-        self.addCleanup(shutil.rmtree, raiz, True)
-        for nome in ("/assinar_manifesto", "/proteger", "/destravar"):
-            self.assertFalse(POR_NOME[nome].existe(raiz), nome)
-        self.assertTrue(POR_NOME["/logs"].existe(raiz))
-        self.assertFalse(POR_NOME["/logs"].desenvolvedor)   # o /logs é de todo mundo
-
-    def test_na_dev_comandos_de_manutencao(self):
-        with mock.patch.object(distribuicao, "DESENVOLVEDOR", True):
-            self.assertFalse(POR_NOME["/logs"].desenvolvedor)
-            self.assertTrue(POR_NOME["/assinar_manifesto"].desenvolvedor)
-            self.assertNotIn("/empacotar", POR_NOME)                       # a assinatura só existe no GitHub
-
-    def test_proteger_so_no_portatil(self):
-        raiz = Path(tempfile.mkdtemp(prefix="nomad_cmd_"))
-        self.addCleanup(shutil.rmtree, raiz, True)
-        with mock.patch.object(distribuicao, "DESENVOLVEDOR", True):
-            self.assertTrue(POR_NOME["/proteger"].existe(raiz))
-            gravar(raiz, {"instalacao.json": "{}"})
-            self.assertFalse(POR_NOME["/proteger"].existe(raiz))
-            self.assertFalse(POR_NOME["/destravar"].existe(raiz))
-            self.assertTrue(POR_NOME["/assinar_manifesto"].existe(raiz))
+        for nome in ("/assinar_manifesto", "/proteger", "/destravar", "/empacotar"):
+            self.assertNotIn(nome, POR_NOME, nome)                          # não existem no chat
+        self.assertIn("/logs", POR_NOME)                                    # o /logs é de todo mundo
 
 
 class TestFaltasToleradas(unittest.TestCase):
@@ -315,16 +293,18 @@ class TestAberturaDoAppPublicoInstalado(unittest.TestCase):
         codigo, texto = self.abrir("/status")
         self.assertEqual(codigo, 0, texto)
         self.assertIn("instalado neste PC", texto)
-        self.assertIn("distribuição pública", texto)
         self.assertIn("NÃO OFICIAL", texto)
         self.assertNotIn("Proteção do HD", texto)
 
     def test_comandos_de_desenvolvedor_nao_existem(self):
-        for comando in ("/assinar_manifesto", "/proteger", "/destravar"):
+        codigo, texto = self.abrir("/assinar_manifesto")
+        self.assertEqual(codigo, 2)
+        self.assertIn("Comando desconhecido", texto)
+        for comando in ("/proteger", "/destravar"):                 # NTFS: só no modo portátil
             with self.subTest(comando=comando):
                 codigo, texto = self.abrir(comando)
                 self.assertEqual(codigo, 2)
-                self.assertIn("Comando desconhecido", texto)
+                self.assertIn("só existe no Nomad portátil", texto)
 
     def test_abre_ate_o_menu_sem_nomad_d(self):
         # consentimento CONCORDO, menu: Enter (recomendada), depois o chat recebe /sair
