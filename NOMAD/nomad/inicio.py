@@ -395,7 +395,7 @@ def _aceitar_da_lista(manifesto, resultado, mostrar, c):
         lista = {i.destino.casefold(): i for i in baixador.carregar_lista(RAIZ).values()}
     except (ImportError, Exception):  # noqa: BLE001 — sem a lista, nada é aceito
         return manifesto, resultado
-    entradas, aceitos = [], set()
+    entradas, aceitos, diferentes = [], set(), []
     for p in candidatos:
         item = lista.get(p.caminho.casefold())
         arquivo = RAIZ / p.caminho
@@ -412,6 +412,15 @@ def _aceitar_da_lista(manifesto, resultado, mostrar, c):
         if (tamanho, sha) == (item.tamanho, item.sha256):
             entradas.append(integridade.Entrada(p.caminho, tamanho, sha, blocos))
             aceitos.add(p.caminho.casefold())
+    for p in candidatos:
+        if p.caminho.casefold() not in aceitos:
+            diferentes.append(p.caminho)
+    if diferentes:
+        mostrar(c("Estes arquivos de motor/modelo NÃO são os da lista oficial (outra versão ou trocados):", "amarelo"))
+        for rel in diferentes:
+            mostrar(c(f"  • {rel}", "amarelo"))
+        mostrar(c("Apague-os desta pasta e abra o Nomad de novo: ele oferece baixar os oficiais (ou use /baixar).",
+                  "amarelo"))
     if not entradas:
         return manifesto, resultado
     try:
