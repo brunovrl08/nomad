@@ -26,7 +26,7 @@ from pathlib import Path
 
 VERSAO_PYTHON = "3.12.10"
 URL_EMBED = f"https://www.python.org/ftp/python/{VERSAO_PYTHON}/python-{VERSAO_PYTHON}-embed-amd64.zip"
-SHA256_EMBED = ""          # preenchido a partir do download oficial (ver o fluxo "Python portátil")
+SHA256_EMBED = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"   # do download oficial em python.org
 DLLS_TK = ("_tkinter.pyd", "tcl86t.dll", "tk86t.dll", "zlib1.dll")
 
 
