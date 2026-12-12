@@ -14,6 +14,7 @@ from typing import Callable
 
 from . import chave_publica, compatibilidade, desempenho, distribuicao, integridade as _integridade, local, \
     preferencias, versoes
+from . import NOME
 from .edicoes import POR_CODIGO, Edicao
 from .idioma import T
 from .identificacao import InfoPC
@@ -139,7 +140,7 @@ class Sessao:
                        + T("  (compare com a que você anotou)", "  (compare with the one you wrote down)"),
                        None))
         assinatura = self.assinatura
-        linhas.append((T("  Versão: ", "  Version: ") + self.manifesto.versao_nomad + " · "
+        linhas.append((T("  Versão: ", "  Version: ") + f"{NOME} {self.manifesto.versao_nomad} · "
                        + {"oficial": T("OFICIAL (assinatura do autor conferida)", "OFFICIAL (author signature verified)"),
                           "ausente": T("NÃO OFICIAL (sem a assinatura do autor)", "UNOFFICIAL (no author signature)"),
                           "invalida": T("ASSINATURA INVÁLIDA", "INVALID SIGNATURE")}[assinatura],
@@ -191,9 +192,7 @@ class Sessao:
         cor = {"normal": "verde", "lite": "amarelo", "emergencia": "vermelho"}[e.versao]
         linhas.append((T("  IA: ", "  AI: ") + nomes_ia[e.versao] + " — " + " · ".join(e.motivos), cor))
         if e.modelo_geral:
-            codigo = T("o mesmo modelo", "same model") if e.modelo_codigo == e.modelo_geral else e.modelo_codigo.nome
-            linhas.append((T("  Modelo: ", "  Model: ") + e.modelo_geral.nome + T(" · código: ", " · code: ") + codigo,
-                           None))
+            # O nome do modelo só aparece no /modelo; aqui fica só a versão da IA (Normal ou Lite).
             linhas.append((T("  Motor: ", "  Engine: ") + str(e.motor), None))
             m = self.motor
             if m is not None:
@@ -204,9 +203,6 @@ class Sessao:
                 cor_ia = {"pronto": "verde", "falhou": "vermelho"}.get(m.estado.situacao)
                 linhas.append((T("  Estado da IA: ", "  AI status: ") + situacao + extra
                                + (f" ({m.estado.detalhe})" if m.estado.situacao == "falhou" else ""), cor_ia))
-        if e.recomendacao.aguenta_moe:
-            linhas.append((T("  Este PC aguenta o modelo MoE (Qwen3.6 35B-A3B).",
-                             "  This PC can run the MoE model (Qwen3.6 35B-A3B)."), None))
         for a in e.avisos:
             linhas.append((f"  ⚠ {a}", "amarelo"))
         linhas.append((T("  Modo de explicação: ", "  Explanation mode: ")

@@ -186,8 +186,18 @@ class TestChat(unittest.TestCase):
     def test_status(self):
         _, _, texto = self.conversar("/status", "/sair")
         for trecho in ("INTEGRIDADE", self.sessao.manifesto.impressao_digital, "ESTE PC", "nomad-P", "IA: Normal",
-                       "Qwen3.5 9B", "RTX 2060", "2.500 MB/s"):
+                       "RTX 2060", "2.500 MB/s"):
             self.assertIn(trecho, texto)
+        self.assertNotIn("Qwen", texto)            # o nome do modelo só aparece no /modelo
+
+    def test_nome_do_modelo_so_no_modelo(self):
+        _, _, texto = self.conversar("/modelo", "/sair")
+        self.assertIn("Qwen3.5 9B", texto)
+
+    def test_abertura_mostra_nome_versao_e_oficial(self):
+        from nomad import NOME, VERSAO
+        _, _, texto = self.conversar("/sair")
+        self.assertIn(f"{NOME} {VERSAO} · ", texto)
 
     def test_ajuda_e_comandos_futuros(self):
         _, _, texto = self.conversar("/ajuda", "/quarentena", "/diagnostico", "/sair")
