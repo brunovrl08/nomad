@@ -1,0 +1,31 @@
+# Roda TODOS os testes do Nomad num Windows de verdade a cada envio de código.
+# Só lê o repositório: não tem acesso a nenhum segredo.
+name: Testes
+
+on:
+  push:
+    branches: [main, "etapa-*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Testes no Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testes do Nomad
+        working-directory: NOMAD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -B -m unittest discover -s nomad\testes -t . -v
+      - name: Gerar a versão pública (com a conferência)
+        run: python -B construir.py publica

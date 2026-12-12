@@ -1,0 +1,16 @@
+{
+  "_comentario": "Regras do porteiro. Este arquivo só consegue deixar o Nomad MAIS restrito; os níveis do código são sempre o mínimo. Se houver erro aqui, o Nomad não inicia. Depois de editar, rode /assinar_manifesto.",
+  "versao": 1,
+
+  "_ajuda_limiar": "Acima de quantos itens uma ação vira 'ação em massa' (exige digitar o número de itens). De 1 a 100.",
+  "limiar_acao_em_massa": 20,
+
+  "_ajuda_niveis": "Sobe o nível de uma ação. Valores: CONFIRMACAO ou BLOQUEADO. Exemplo: \"arquivos.criar_pasta\": \"CONFIRMACAO\".",
+  "niveis_minimos": {},
+
+  "_ajuda_zonas": "Protege pastas extras. Zonas: critico (nada pode ser alterado), programas ou outro_usuario (pede confirmação). Exemplo: {\"caminho\": \"D:\\\\Fotos da familia\", \"zona\": \"critico\"}.",
+  "zonas_extras": [],
+
+  "_ajuda_processos": "Processos que o Nomad nunca pode encerrar, além dos críticos do Windows. Exemplo: \"backup.exe\".",
+  "processos_protegidos_extras": []
+}
