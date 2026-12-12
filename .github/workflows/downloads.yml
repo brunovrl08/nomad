@@ -8,6 +8,8 @@ on:
     paths:
       - "NOMAD/nomad/downloads.json"
       - ".github/downloads.py"
+      - ".github/testar_download.py"
+      - "NOMAD/nomad/baixador.py"
       - ".github/workflows/downloads.yml"
   pull_request:
     paths:
@@ -38,3 +40,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python -B .github/downloads.py conferir
+      - name: Baixar de verdade com o baixador do Nomad
+        if: hashFiles('NOMAD/nomad/downloads.json') != ''
+        run: python -B .github/testar_download.py
