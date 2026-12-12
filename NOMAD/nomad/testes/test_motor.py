@@ -187,6 +187,21 @@ class TestStreaming(unittest.TestCase):
         self.assertEqual((r.texto, r.pensamento, r.cortado), ("Olá, tudo bem", "hmm", False))
         self.assertEqual(r.tokens_gerados, 5)
 
+    def test_ao_escrever_recebe_so_a_resposta(self):
+        c = self.servidor([self.delta("<think>"), self.delta("segredo"), self.delta("</think>"), self.delta("Olá"),
+                           self.delta("\nmun"), self.delta("do", fim="stop")])
+        vistos = []
+        r = c.conversar([{"role": "user", "content": "oi"}], ao_escrever=vistos.append)
+        self.assertEqual(vistos, ["Olá", "Olá\nmun", "Olá\nmundo"])
+        self.assertFalse(any("segredo" in v or "think" in v for v in vistos))
+        self.assertEqual(r.texto, "Olá\nmundo")
+
+    def test_ao_escrever_com_raciocinio_separado(self):
+        c = self.servidor([self.delta(raciocinio="hmm"), self.delta("Resposta", fim="stop")])
+        vistos = []
+        c.conversar([{"role": "user", "content": "oi"}], ao_escrever=vistos.append)
+        self.assertEqual(vistos, ["Resposta"])
+
     def test_limite_de_raciocinio_interrompe(self):
         c = self.servidor([self.delta(raciocinio="pensando ") for _ in range(500)] + [self.delta("tarde demais")])
         r = c.conversar([{"role": "user", "content": "oi"}], limite_pensamento=50)

@@ -57,6 +57,7 @@ Para abrir na janela: num terminal dentro da pasta `NOMAD`, rode `iniciar_nomad.
 - **Conversa:** as mesmas cores do terminal, em fonte de largura fixa.
 - **Botões conforme a pergunta:** Sim/Não, as edições no menu de abertura, opções como Exportar/Apagar. Confirmações fortes (CONCORDO, ATUALIZAR, APAGAR LOGS, NAO OFICIAL e o número de itens) continuam **digitadas**: nunca viram botão.
 - **O Nomad espera você:** quando há uma pergunta, a área de resposta fica amarela e pisca uma vez.
+- **Resposta ao vivo:** a resposta da IA aparece enquanto ela escreve. As limpezas de sempre continuam (sem códigos de controle, sem emojis), e o raciocínio e as ações da IA nunca aparecem por esse caminho.
 - **Parar:** enquanto o Nomad trabalha (inclusive a IA respondendo), o botão Parar faz o mesmo que o Ctrl+C: interrompe só aquela tarefa, e o chat continua.
 - **Barra de progresso** de verdade, com o tempo que falta e um botão Cancelar.
 - **Botões de comando:** Status, Edição, Idioma, Modo técnico/leigo e Atualizar. Eles só digitam o comando para você; todos os comandos `/` continuam funcionando digitados.

@@ -100,7 +100,7 @@ class TestClassificar(unittest.TestCase):
         self.assertEqual(nomes[0], "nomad-P")
         self.assertIn("nomad-0", nomes)
         self.assertEqual(p.botoes[0].resposta, "1")
-        self.assertEqual(p.botoes[-1].resposta, "i")             # trocar o idioma
+        self.assertNotIn("i", [b.resposta for b in p.botoes])    # o idioma não fica no menu de edições
 
     def test_opcoes_entre_colchetes(self):
         p = ponte.classificar("[1] Exportar  [2] Apagar  (Enter cancela): ")
@@ -206,7 +206,9 @@ class TestChatNaJanela(unittest.TestCase):
         saida = ponte.Saida(p)
         antigo = sys.stdout
         sys.stdout = saida                       # como na janela (pythonw não tem console)
+        _cores = terminal._ansi
         terminal.forcar_cores()
+        self.addCleanup(lambda: setattr(terminal, "_ansi", _cores))
         self.addCleanup(lambda: setattr(sys, "stdout", antigo))
         p.iniciar(fluxo)
 
@@ -285,7 +287,9 @@ class TestJanelaDeVerdade(unittest.TestCase):
         self.raiz.withdraw()
         self.p = ponte.Ponte()
         self.j = janela.Janela(self.raiz, self.p)
+        _cores = terminal._ansi
         terminal.forcar_cores()
+        self.addCleanup(lambda: setattr(terminal, "_ansi", _cores))
         antigo = sys.stdout
         sys.stdout = ponte.Saida(self.p)                 # como na janela de verdade
         self.addCleanup(lambda: setattr(sys, "stdout", antigo))
@@ -377,7 +381,9 @@ class TestJanelaDeVerdade(unittest.TestCase):
         self.assertEqual(self.j.area.cget("highlightbackground"), self.janela_mod.FUNDO)   # prompt do chat: sem alerta
         self.assertEqual(self.j.btn_comandos["status"].cget("state"), "normal")
         self.j.btn_comandos["status"].invoke()
-        self.assertTrue(self.girar(lambda: self.p.ocupado and self.j.btn_parar.cget("state") == "normal"))
+        self.assertEqual(self.j.btn_parar.cget("text"), "Parar")       # o texto nunca some
+        self.assertTrue(self.girar(lambda: self.p.ocupado
+                                   and self.j.btn_parar.cget("fg") == self.janela_mod.CORES["vermelho"]))
         self.assertEqual(recebidos, ["/status"])
         self.assertEqual(self.j.btn_comandos["status"].cget("state"), "disabled")
         self.j.btn_parar.invoke()

@@ -23,7 +23,9 @@ Defesas contra prompt injection (textos escondidos em arquivos dando ordens):
 """
 from __future__ import annotations
 
+import inspect
 import json
+import queue
 import re
 import secrets
 import threading
@@ -64,11 +66,92 @@ class Interface(Protocol):
     def escrever(self, texto: str = "", cor: str | None = None) -> None: ...
     def perguntar(self, rotulo: str) -> str: ...
     def aguardar(self, rotulo: str): ...       # gerenciador de contexto (indicador "pensando...")
+    # Opcional: escrever_parcial(texto) mostra a linha que a IA ainda está escrevendo ("" apaga).
 
 
 class Cliente(Protocol):
     def conversar(self, mensagens: list[dict], limite_pensamento: int | None = None) -> Resposta: ...
     def abortar(self) -> None: ...
+
+
+_PREFIXOS_ACAO = tuple("<acao"[:i] for i in range(1, 5))
+
+
+class Transmissao:
+    """Mostra a resposta da IA ENQUANTO ela escreve, linha por linha.
+
+    Segurança: é o mesmo texto que seria mostrado no fim, passando pelas mesmas
+    limpezas (exibir, remover_emojis, formatar). O que vem a partir de "<acao"
+    nunca é mostrado aqui: a ação segue o caminho de sempre, pelo porteiro.
+    """
+
+    def __init__(self, ui: "Interface") -> None:
+        self.ui = ui
+        self._parcial = getattr(ui, "escrever_parcial", None)
+        self.linhas = 0                 # linhas completas já mostradas
+        self._ultimo_parcial = ""
+
+    @staticmethod
+    def _visivel(texto: str) -> str:
+        texto = texto.lstrip()
+        i = texto.lower().find("<acao")
+        if i >= 0:
+            return texto[:i]
+        for prefixo in _PREFIXOS_ACAO:                 # "<ac" no fim pode ser o começo de uma ação
+            if texto.lower().endswith(prefixo):
+                return texto[: -len(prefixo)]
+        return texto
+
+    @staticmethod
+    def _bonita(linha: str) -> str | None:
+        if _TABELA_SEPARADOR.match(linha) and linha.strip():
+            return None                               # "|---|---|" de tabela some
+        return formatar(exibir(remover_emojis(linha)))
+
+    @property
+    def mostrou(self) -> bool:
+        return self.linhas > 0 or bool(self._ultimo_parcial)
+
+    def _mostrar_linhas(self, linhas: list[str]) -> None:
+        for linha in linhas[self.linhas:]:
+            self.linhas += 1
+            bonita = self._bonita(linha)
+            if bonita is None:
+                continue
+            if self._ultimo_parcial and self._parcial:
+                self._parcial("")
+            self._ultimo_parcial = ""
+            self.ui.escrever(bonita)
+
+    def receber(self, texto: str) -> None:
+        linhas = self._visivel(texto).split("\n")
+        self._mostrar_linhas(linhas[:-1])
+        resto = linhas[-1]
+        if self._parcial and resto != self._ultimo_parcial:
+            self._ultimo_parcial = resto
+            self._parcial(self._bonita(resto) or "")
+
+    def concluir(self, texto_final: str) -> None:
+        """A resposta terminou: mostra o que faltava (a última linha, sem esperar o Enter)."""
+        visivel = self._visivel(texto_final).rstrip()
+        if visivel or self.mostrou:
+            self._mostrar_linhas(visivel.split("\n") if visivel else [])
+        self.interromper()
+
+    def interromper(self) -> None:
+        """Parou no meio: a linha incompleta fica na tela como estava."""
+        if self._ultimo_parcial:
+            if self._parcial:
+                self._parcial("")
+            self.ui.escrever(self._bonita(self._ultimo_parcial) or "")
+            self._ultimo_parcial = ""
+
+
+def _aceita_ao_escrever(cliente) -> bool:
+    try:
+        return "ao_escrever" in inspect.signature(cliente.conversar).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def extrair_acao(texto: str) -> tuple[str | None, str, int]:
@@ -82,6 +165,11 @@ def extrair_acao(texto: str) -> tuple[str | None, str, int]:
     if m:
         bruto = m.group(1).strip()
     return bruto, fora, len(achados)
+
+
+def _depois_da_acao(texto: str) -> str:
+    fins = [m.end() for m in _ACAO.finditer(texto or "")]
+    return texto[fins[-1]:].strip() if fins else ""
 
 
 def consertar_json(bruto: str) -> str:
@@ -137,6 +225,7 @@ class Cerebro:
         self.historico_acoes = historico_acoes  # para o /desfazer (historico.Historico)
         self._grupo = ""
         self._pedidos = 0
+        self.mostrado = False
 
     # ------------------------------------------------------------------
     def nova_conversa(self) -> None:
@@ -169,22 +258,46 @@ class Cerebro:
         mensagens = self._mensagens() + list(extra or [])
         limite = limite or LIMITE_PENSAMENTO.get(self.versao, LIMITE_PENSAMENTO["normal"])
         resultado: dict = {}
+        self.mostrado = False                  # a resposta já apareceu na tela enquanto era escrita?
+        # A resposta aparece enquanto a IA escreve (menos quando o raciocínio é mostrado antes dela).
+        ao_vivo = not self.mostrar_pensamento and _aceita_ao_escrever(self.cliente)
+        chegando: queue.Queue = queue.Queue()
+        transmissao = Transmissao(ui)
 
         def trabalho() -> None:
             try:
-                resultado["r"] = self.cliente.conversar(mensagens, limite_pensamento=limite)
+                if ao_vivo:
+                    resultado["r"] = self.cliente.conversar(mensagens, limite_pensamento=limite,
+                                                            ao_escrever=chegando.put)
+                else:
+                    resultado["r"] = self.cliente.conversar(mensagens, limite_pensamento=limite)
             except Exception as e:  # noqa: BLE001
                 resultado["erro"] = e
 
-        # A requisição roda numa thread para o Ctrl+C funcionar na hora, mesmo no Windows.
+        def mais_recente() -> str | None:
+            texto = None
+            while True:
+                try:
+                    texto = chegando.get_nowait()
+                except queue.Empty:
+                    return texto
+
+        # A requisição roda numa thread para o Ctrl+C (e o botão Parar) funcionar na hora, mesmo no Windows.
+        # Só esta thread (a do chat) escreve na tela; a da requisição só entrega o texto.
         t = threading.Thread(target=trabalho, name="nomad-llm", daemon=True)
         try:
             with ui.aguardar(T("pensando", "thinking")):
                 t.start()
-                while t.is_alive():
-                    t.join(0.2)
+                while t.is_alive() and chegando.empty():
+                    t.join(0.1)
+            while t.is_alive() or not chegando.empty():
+                texto = mais_recente()
+                if texto is not None:
+                    transmissao.receber(texto)
+                t.join(0.05)
         except KeyboardInterrupt:
             self.cliente.abortar()
+            transmissao.interromper()
             ui.escrever(T("Interrompido.", "Interrupted."), "amarelo")
             return None
         if "erro" in resultado:
@@ -193,6 +306,9 @@ class Cerebro:
                                                                   else f" ({type(e).__name__})"), "vermelho")
             return None
         r = resultado["r"]
+        if transmissao.mostrou:
+            transmissao.concluir(r.texto)
+            self.mostrado = True
         if self.mostrar_pensamento and r.pensamento:
             ui.escrever(T("┄┄ raciocínio da IA ┄┄", "┄┄ AI reasoning ┄┄"), "cinza")
             ui.escrever(exibir(r.pensamento), "cinza")
@@ -224,7 +340,9 @@ class Cerebro:
                     return
             bruto, fora, quantas = extrair_acao(r.texto)
             if bruto is None:
-                ui.escrever(formatar(exibir(remover_emojis(r.texto))) or T("(a IA não respondeu nada)", "(the AI gave no answer)"))
+                if not self.mostrado:
+                    ui.escrever(formatar(exibir(remover_emojis(r.texto))) or T("(a IA não respondeu nada)",
+                                                                              "(the AI gave no answer)"))
                 self.historico.append({"role": "assistant", "content": r.texto or "..."})
                 return
             self.historico.append({"role": "assistant", "content": r.texto})
@@ -253,6 +371,8 @@ class Cerebro:
                     return
                 self._nota(decisao.mensagem_para_ia)
                 continue                    # o texto de uma tentativa com formato errado não é mostrado
+            if self.mostrado:
+                fora = _depois_da_acao(r.texto)     # o que veio antes da ação já apareceu enquanto a IA escrevia
             if fora:
                 ui.escrever(formatar(exibir(remover_emojis(fora))))
 

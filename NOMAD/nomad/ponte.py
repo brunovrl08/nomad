@@ -176,8 +176,7 @@ def classificar(rotulo: str, tipo: str | None = None) -> Pergunta:
         disponiveis = distribuicao.edicoes_disponiveis()
         botoes = [Botao(edicoes.POR_CODIGO[c].nome, n, edicoes.POR_CODIGO[c].cor)
                   for n, c in (("1", "p"), ("2", "l"), ("3", "d"), ("0", "0")) if c in disponiveis]
-        botoes.append(Botao("Português" if ingles else "English", "i"))
-        return Pergunta("opcoes", tuple(botoes))
+        return Pergunta("opcoes", tuple(botoes))       # só as edições: o idioma fica no botão de baixo
     opcoes = [Botao(m.group(2).strip().rstrip(":"), m.group(1).lower()) for m in _OPCAO.finditer(texto)]
     if len(opcoes) >= 2:
         if _ENTER_CANCELA.search(texto):
