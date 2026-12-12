@@ -1,0 +1,78 @@
+# Publica uma versão OFICIAL do Nomad. Dispara quando o autor cria uma tag vX.Y.
+#
+# 1. testes:    todos os testes num Windows de verdade (sem acesso a segredos).
+# 2. publicar:  só depois dos testes E da aprovação do autor no ambiente "assinatura".
+#               Só esse passo recebe o secret NOMAD_CHAVE_ASSINATURA; ele gera a versão
+#               pública, assina e publica o NOMAD_X.Y.nomad nas Releases.
+#
+# A chave secreta nunca é impressa: o GitHub esconde secrets nos registros, e o
+# assinar.py nunca a escreve.
+name: Publicar versão oficial
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  testes:
+    name: Testes no Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A tag bate com a versão do código?
+        shell: bash
+        run: python -B .github/conferir_tag.py "$GITHUB_REF_NAME"
+      - name: Testes do Nomad
+        working-directory: NOMAD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -B -m unittest discover -s nomad\testes -t . -v
+
+  publicar:
+    name: Assinar e publicar
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: assinatura
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A tag bate com a versão do código?
+        id: versao
+        run: python -B .github/conferir_tag.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Gerar a versão pública
+        run: python -B construir.py publica --saida dist
+      - name: Assinar
+        env:
+          NOMAD_CHAVE_ASSINATURA: ${{ secrets.NOMAD_CHAVE_ASSINATURA }}
+        run: python -B assinar.py "dist/NOMAD_${{ steps.versao.outputs.versao }}_publica.zip" release
+      - name: Notas da versão (do CHANGELOG.md)
+        run: python -B .github/notas.py "${{ steps.versao.outputs.versao }}" > notas.md
+      - name: Publicar nas Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          "release/NOMAD_${{ steps.versao.outputs.versao }}.nomad"
+          --title "Nomad ${{ steps.versao.outputs.versao }}"
+          --notes-file notas.md
+          --verify-tag

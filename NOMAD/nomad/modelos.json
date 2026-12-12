@@ -1,0 +1,40 @@
+{
+  "_comentario": "Modelos e limites de hardware do Nomad. Para trocar um modelo: coloque o .gguf na pasta indicada, ajuste o 'arquivo' aqui e rode /assinar_manifesto. Em cada lista, o Nomad usa o PRIMEIRO modelo que existir no HD e couber na RAM do PC.",
+  "versao": 1,
+
+  "limites": {
+    "_ajuda": "Valores em GB. NORMAL: VRAM >= normal_vram_minima_gb OU RAM >= normal_ram_minima_gb. LITE: RAM >= lite_ram_minima_gb. Abaixo disso: EMERGÊNCIA (sem IA). MoE: RAM >= moe_ram_minima_gb.",
+    "normal_vram_minima_gb": 6,
+    "normal_ram_minima_gb": 16,
+    "lite_ram_minima_gb": 8,
+    "moe_ram_minima_gb": 32
+  },
+
+  "motores": {
+    "_ajuda": "cuda: PCs com placa NVIDIA. sem_cuda: placas AMD/Intel (Vulkan) ou só processador. pc_antigo: processadores sem AVX2 (CUDA 11 + AVX1).",
+    "cuda": "motor/koboldcpp.exe",
+    "sem_cuda": "motor/koboldcpp-nocuda.exe",
+    "pc_antigo": "motor/koboldcpp-oldpc.exe"
+  },
+
+  "versoes": {
+    "normal": {
+      "geral": [
+        {"nome": "Qwen3.6 35B-A3B (MoE)", "arquivo": "modelo/normal/Qwen3.6-35B-A3B-Q4_K_M.gguf", "ram_minima_gb": 32, "contexto": 16384},
+        {"nome": "Qwen3.5 9B (IQ4_XS, mais rápida)", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-IQ4_XS.gguf", "ram_minima_gb": 0, "contexto": 16384},
+        {"nome": "Qwen3.5 9B", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-Q4_K_M.gguf", "ram_minima_gb": 0, "contexto": 16384}
+      ],
+      "_ajuda_codigo": "Modelo dedicado a código. Se nenhum estiver no HD ou couber na RAM, o Nomad usa o modelo geral.",
+      "codigo": [
+        {"nome": "Qwen3 Coder 30B-A3B (MoE)", "arquivo": "modelo/normal/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf", "ram_minima_gb": 32, "contexto": 32768}
+      ]
+    },
+    "lite": {
+      "geral": [
+        {"nome": "Qwen3.5 4B", "arquivo": "modelo/lite/Qwen_Qwen3.5-4B-Q4_K_M.gguf", "ram_minima_gb": 0, "contexto": 8192},
+        {"nome": "Qwen3.5 2B", "arquivo": "modelo/lite/Qwen_Qwen3.5-2B-Q4_K_M.gguf", "ram_minima_gb": 0, "contexto": 8192}
+      ],
+      "codigo": []
+    }
+  }
+}

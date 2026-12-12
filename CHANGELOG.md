@@ -1,0 +1,21 @@
+# Novidades do Nomad
+
+Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
+
+## 7.5
+
+- A assinatura oficial agora existe **só no GitHub**. Uma chave nova e aleatória fica guardada como segredo do repositório e só é usada pelo GitHub Actions, depois da aprovação do autor. Nenhum PC consegue mais criar uma versão oficial.
+- A fonte oficial de atualizações passa a ser o **GitHub Releases** (`brunovrl08/nomad`). O Google Drive deixa de ser usado.
+- Saiu o `/empacotar`. O `/assinar_manifesto` (só na distribuição de desenvolvedor) gera um manifesto sem assinatura, para testes.
+- **Não existe mais senha.** O nomad-D só existe na distribuição de desenvolvedor, e nada nele cria uma versão oficial.
+- Versões não oficiais podem vir de um arquivo do PC ou de um link do GitHub de outra pessoa.
+- Testes automáticos num Windows de verdade a cada envio de código.
+- Correção: aberto a partir de um terminal PowerShell 7, o Nomad marcava toda assinatura digital como "não verificada" (o Windows PowerShell herdava os módulos do PowerShell 7).
+- O crédito passa a ser "Created by: brunovrl08".
+
+## 7.4
+
+- O Nomad descobre se está instalado no PC ou rodando de um HD externo, e só usa a proteção do HD no modo portátil.
+- Manifesto com a assinatura do autor sobre o código: código trocado com o manifesto refeito não abre.
+- Versão pública separada da de desenvolvedor (`construir.py`): o app de todo mundo não tem nomad-D nem comandos de manutenção.
+- Motor ou modelo faltando não impedem a abertura: o Nomad abre sem IA e avisa.

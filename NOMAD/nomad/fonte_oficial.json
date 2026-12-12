@@ -1,0 +1,4 @@
+{
+  "_comentario": "Fonte OFICIAL do Nomad: o repositório do GitHub (dono/repo) cujas Releases o /atualizar consulta. O Nomad baixa o NOMAD_<versão>.nomad de versão mais nova e só aceita pacotes com a assinatura do autor. Este arquivo faz parte do código assinado.",
+  "repositorio": "brunovrl08/nomad"
+}

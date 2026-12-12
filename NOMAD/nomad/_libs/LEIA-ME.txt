@@ -1,0 +1,7 @@
+Bibliotecas de terceiros que vão junto com o Nomad (nada é instalado no PC).
+
+psutil 7.0.0 (licença BSD-3, ver psutil/LICENSE.txt)
+  Origem: PyPI, psutil-7.0.0-cp37-abi3-win_amd64.whl
+  SHA-256 do wheel: 4cf3d4eb1aa9b348dec30105c55cd9b7d4629285735a102beb4441e38db90553
+  Só a pasta psutil/ do wheel, sem os testes. Funciona em qualquer Python 3.7+ de 64 bits no Windows.
+  Os arquivos estão no manifesto do Nomad: se forem trocados, o Nomad não inicia.
