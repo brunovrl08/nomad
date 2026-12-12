@@ -1,0 +1,2 @@
+# Os bytes dos arquivos entram no manifesto e na assinatura: o Git nunca converte quebras de linha.
+* -text

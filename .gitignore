@@ -1,0 +1,23 @@
+# Gerados pelo construir.py
+dist/
+
+# O manifesto é gerado (construir.py) ou assinado (GitHub Actions); nunca versionado
+NOMAD/nomad/manifesto.json
+
+# Dados de uso, por PC
+NOMAD/pcs/
+NOMAD/quarentena/
+NOMAD/config/
+NOMAD/instalacao.json
+
+# Arquivos grandes baixados à parte (motor, modelos, Python, ferramentas, assinaturas)
+NOMAD/motor/
+NOMAD/modelo/
+NOMAD/python/
+NOMAD/ferramentas_externas/
+NOMAD/assinaturas/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
