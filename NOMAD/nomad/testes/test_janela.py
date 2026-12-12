@@ -329,6 +329,11 @@ class TestJanelaDeVerdade(unittest.TestCase):
         except Exception:  # noqa: BLE001
             pass
         idioma.definir("pt")
+        # Os objetos do Tk só podem ser apagados na tarefa principal: solta tudo e recolhe AQUI.
+        # (Se o coletor de lixo os apagasse depois, numa tarefa de outro teste, o Tcl derrubaria o Python.)
+        self.j = self.raiz = self.p = None
+        import gc
+        gc.collect()
 
     def girar(self, condicao=lambda: False, segundos=3.0):
         limite = time.monotonic() + segundos
