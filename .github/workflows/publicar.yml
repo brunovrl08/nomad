@@ -1,17 +1,21 @@
-# Publica uma versão OFICIAL do Nomad. Dispara quando o autor cria uma tag vX.Y.
+# Publica uma versão OFICIAL do Nomad. Dispara quando o autor publica uma Release
+# com a tag vX.Y pelo site do GitHub (Releases -> Draft a new release).
 #
 # 1. testes:    todos os testes num Windows de verdade (sem acesso a segredos).
 # 2. publicar:  só depois dos testes E da aprovação do autor no ambiente "assinatura".
 #               Só esse passo recebe o secret NOMAD_CHAVE_ASSINATURA; ele gera a versão
-#               pública, assina e publica o NOMAD_X.Y.nomad nas Releases.
+#               pública, assina e anexa o NOMAD_X.Y.nomad à Release.
+#
+# Enquanto o pacote não é anexado, a Release fica sem o .nomad e o Nomad a ignora.
+# Se os testes falharem ou a aprovação for recusada, nada é anexado.
 #
 # A chave secreta nunca é impressa: o GitHub esconde secrets nos registros, e o
 # assinar.py nunca a escreve.
 name: Publicar versão oficial
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -67,12 +71,9 @@ jobs:
         run: python -B assinar.py "dist/NOMAD_${{ steps.versao.outputs.versao }}_publica.zip" release
       - name: Notas da versão (do CHANGELOG.md)
         run: python -B .github/notas.py "${{ steps.versao.outputs.versao }}" > notas.md
-      - name: Publicar nas Releases
+      - name: Anexar o pacote assinado à Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME"
-          "release/NOMAD_${{ steps.versao.outputs.versao }}.nomad"
-          --title "Nomad ${{ steps.versao.outputs.versao }}"
-          --notes-file notas.md
-          --verify-tag
+        run: |
+          gh release upload "$GITHUB_REF_NAME" "release/NOMAD_${{ steps.versao.outputs.versao }}.nomad" --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "Nomad ${{ steps.versao.outputs.versao }}" --notes-file notas.md
