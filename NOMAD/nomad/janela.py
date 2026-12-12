@@ -41,6 +41,7 @@ TEXTO = "#d6dae0"
 CORES = {"vermelho": "#ff6b6b", "amarelo": "#f2c94c", "verde": "#6fcf7f", "ciano": "#56c8d8",
          "cinza": "#8b929c", "magenta": "#d48be0"}
 FUNDO_ALERTA = "#3a3212"
+DESLIGADO = "#6b717c"             # texto de botão que no momento não faz nada
 FONTES_MONO = ("Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Courier New")
 INTERVALO_MS = 30                 # de quanto em quanto tempo a janela lê o que o Nomad escreveu
 MAX_EVENTOS_POR_VEZ = 400
@@ -194,7 +195,7 @@ class Janela:
     def _botao(self, pai, texto: str, comando, cor: str | None = None):
         return self.tk.Button(pai, text=texto, command=comando, bg=BOTAO, fg=cor or TEXTO, activebackground=BOTAO_ATIVO,
                               activeforeground=cor or TEXTO, relief="flat", bd=0, padx=12, pady=4,
-                              font=self.fonte_ui, highlightthickness=0, disabledforeground="#565c66",
+                              font=self.fonte_ui, highlightthickness=0, disabledforeground=DESLIGADO,
                               cursor="hand2")
 
     @staticmethod
@@ -389,7 +390,6 @@ class Janela:
 
     def parar(self) -> None:
         if self.p.parar():
-            self.btn_parar.configure(state="disabled")
             self._situacao_controles = None
 
     def _navegar_historico(self, passo: int) -> str:
@@ -477,8 +477,12 @@ class Janela:
         self._situacao_controles = situacao
         for b in self.btn_comandos.values():
             b.configure(state="normal" if no_chat else "disabled")
-        self.btn_parar.configure(state="normal" if ocupado else "disabled")
-        self.btn_cancelar.configure(state="normal" if ocupado else "disabled")
+        # Parar e Cancelar nunca ficam "disabled": no Windows o texto de um botão desligado
+        # pode sumir. Eles só mudam de cor; fora de uma tarefa, o clique não faz nada.
+        for btn in (self.btn_parar, self.btn_cancelar):
+            btn.configure(fg=CORES["vermelho"] if ocupado else DESLIGADO,
+                          activeforeground=CORES["vermelho"] if ocupado else DESLIGADO,
+                          cursor="hand2" if ocupado else "arrow")
         self.btn_enviar.configure(state="normal" if self.pergunta is not None else "disabled")
 
 

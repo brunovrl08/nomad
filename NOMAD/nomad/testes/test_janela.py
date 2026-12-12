@@ -377,7 +377,9 @@ class TestJanelaDeVerdade(unittest.TestCase):
         self.assertEqual(self.j.area.cget("highlightbackground"), self.janela_mod.FUNDO)   # prompt do chat: sem alerta
         self.assertEqual(self.j.btn_comandos["status"].cget("state"), "normal")
         self.j.btn_comandos["status"].invoke()
-        self.assertTrue(self.girar(lambda: self.p.ocupado and self.j.btn_parar.cget("state") == "normal"))
+        self.assertEqual(self.j.btn_parar.cget("text"), "Parar")       # o texto nunca some
+        self.assertTrue(self.girar(lambda: self.p.ocupado
+                                   and self.j.btn_parar.cget("fg") == self.janela_mod.CORES["vermelho"]))
         self.assertEqual(recebidos, ["/status"])
         self.assertEqual(self.j.btn_comandos["status"].cget("state"), "disabled")
         self.j.btn_parar.invoke()
