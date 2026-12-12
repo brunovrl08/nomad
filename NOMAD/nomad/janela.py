@@ -48,7 +48,7 @@ MAX_EVENTOS_POR_VEZ = 400
 ESPERA_AO_FECHAR_S = 10           # tempo para o núcleo encerrar (e fechar o motor) ao fechar a janela
 
 
-def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int]) -> int | None:
+def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int], comandos: bool = True) -> int | None:
     """Abre a janela e roda o Nomad nela. Devolve o código de saída, ou None se a janela não pôde abrir."""
     try:
         import tkinter as tk
@@ -62,7 +62,7 @@ def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int]) -
     terminal.observador_progresso = p.progresso
     os.environ["COLUMNS"] = "120"              # o banner grande cabe na janela
     try:
-        Janela(raiz, p)
+        Janela(raiz, p, comandos)
         p.iniciar(fluxo)
         raiz.mainloop()
     finally:
@@ -74,7 +74,7 @@ def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int]) -
 
 
 class Janela:
-    def __init__(self, raiz, p: ponte.Ponte) -> None:
+    def __init__(self, raiz, p: ponte.Ponte, comandos: bool = True) -> None:
         import tkinter as tk
         from tkinter import font as tkfont
 
@@ -118,8 +118,10 @@ class Janela:
             w.pack(side="left")
 
         # --- botões de comando (embaixo) ------------------------------------
+        # (no Atualizar Nomad, comandos=False: a barra fica escondida; o aviso da IA também não se aplica)
         self.barra_comandos = tk.Frame(raiz, bg=PAINEL, padx=8, pady=6)
-        self.barra_comandos.pack(side="bottom", fill="x")
+        if comandos:
+            self.barra_comandos.pack(side="bottom", fill="x")
         self.btn_comandos: dict[str, object] = {}
         for chave in ("status", "edicao", "idioma", "modo", "atualizar"):
             b = self._botao(self.barra_comandos, "", lambda c=chave: self.comando_rapido(c))

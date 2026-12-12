@@ -8,7 +8,9 @@ De onde vem o que é esperado:
 
 De onde vem o conteúdo:
 - código: de dentro do pacote oficial;
-- motor e modelos: dos arquivos da mesma Release oficial no GitHub, pelo nome do arquivo.
+- motor e modelos: da lista oficial de downloads (nomad/downloads.json, assinada com o
+  código), quando o SHA-256 esperado é o da lista; senão, dos arquivos da mesma Release
+  oficial no GitHub, pelo nome do arquivo.
 
 Regra de segurança: nada é colocado no HD sem antes conferir tamanho e SHA-256
 com um valor confiável (assinatura oficial ou manifesto). Arquivo que não
@@ -23,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
-from . import atualizacao
+from . import atualizacao, baixador
 from .idioma import T
 
 FOLGA_DE_ESPACO = 200 * 1024 * 1024
@@ -89,6 +91,18 @@ def tamanho_legivel(n: int) -> str:
     return f"{n} B"
 
 
+def _item_da_lista(raiz: Path, e: Esperado):
+    """O item da lista oficial de downloads com o mesmo destino e o mesmo SHA-256 (ou None)."""
+    try:
+        lista = baixador.carregar_lista(raiz)
+    except baixador.ErroDownload:
+        return None
+    for item in lista.values():
+        if item.destino.casefold() == e.caminho.casefold() and item.sha256 == e.sha256 and item.tamanho == e.tamanho:
+            return item
+    return None
+
+
 def recuperar(raiz: Path, faltas: Iterable[Esperado], conteudo: atualizacao.Conteudo | None,
               itens_pasta: list[atualizacao.ItemRelease] | None,
               escrever: Callable[[str, str | None], None],
@@ -120,6 +134,20 @@ def recuperar(raiz: Path, faltas: Iterable[Esperado], conteudo: atualizacao.Cont
                 continue
             if e.caminho.split("/", 1)[0].casefold() not in atualizacao.PASTAS_EXTRAS:
                 r.falhas.append((e.caminho, T("não está no pacote oficial", "not in the official package")))
+                continue
+            da_lista = _item_da_lista(raiz, e)
+            if da_lista is not None:
+                escrever(T("Baixando ", "Downloading ") + f"{e.caminho} ({tamanho_legivel(e.tamanho)})...", "cinza")
+                b = barra(e.caminho.rsplit("/", 1)[-1]) if barra else None
+                try:
+                    baixador.baixar(raiz, da_lista, b)
+                except baixador.ErroDownload as erro:
+                    r.falhas.append((e.caminho, str(erro)))
+                    continue
+                finally:
+                    if b is not None and hasattr(b, "fim"):
+                        b.fim()
+                r.recuperados.append(e.caminho)
                 continue
             if not itens_pasta:
                 r.falhas.append((e.caminho, T("só dá para baixar pela versão oficial no GitHub",

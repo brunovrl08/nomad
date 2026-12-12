@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: Etapa C do aplicativo · versão 7.7**
+> **Estado atual: Etapa D do aplicativo · versão 7.8**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
@@ -21,8 +21,9 @@ Created by: brunovrl08
 > - **Etapa B (7.6):** janela gráfica de chat (tema escuro), com botões, botão Parar e aviso quando o Nomad espera você. Ver "Janela de chat" abaixo.
 >
 > - **Etapa C (7.7):** a primeira abertura baixa o motor e o modelo da edição escolhida, com retomada e conferência de SHA-256; comando `/baixar`; Python portátil com Tkinter montado no GitHub Actions. Ver "Primeira abertura e downloads" abaixo.
+> - **Etapa D (7.8):** programa Atualizar Nomad (`nomad/atualizar.py`), que funciona mesmo com o Nomad quebrado: versão oficial, outro link ou arquivo (não oficial para qualquer pessoa, com NAO OFICIAL digitado), outra instalação, voltar à versão anterior e reparar. Ver "Atualizar Nomad" abaixo.
 >
-> Próximas etapas do aplicativo: D (programa Atualizar Nomad), E (instalador .exe e GitHub).
+> Próxima etapa do aplicativo: E (instalador .exe e executáveis assinados).
 >
 > As outras ferramentas chegam nas próximas etapas. Este README cresce a cada etapa.
 
@@ -35,7 +36,7 @@ Created by: brunovrl08
 3. Dê dois cliques em `NOMAD\nomad\testes\rodar_testes.bat`. O esperado é `OK` no final.
 4. Dê dois cliques em `NOMAD\iniciar_nomad.bat`. O Nomad confere os próprios arquivos e pede seu consentimento. Ele vai aparecer como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
 5. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` dentro de `NOMAD` (ao lado de `iniciar_nomad.bat`) e abra de novo. Apague o arquivo para voltar ao modo portátil.
-6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.7_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
+6. Para testar a **versão pública**, rode `python construir.py publica` e abra `dist\NOMAD_7.8_publica\NOMAD\iniciar_nomad.bat`. Ela abre como **NÃO OFICIAL**, e isso é esperado: só o pacote assinado pelo GitHub é oficial.
 
 Alguns testes podem aparecer como `skipped`, e isso é esperado:
 
@@ -48,6 +49,31 @@ Os testes de Windows real só mexem em pastas temporárias:
 - aplicam e removem permissões NTFS numa cópia de teste.
 
 **Nada do sistema é alterado.**
+
+---
+
+## Atualizar Nomad (Etapa D, versão 7.8)
+
+Um programa separado, que abre mesmo quando o Nomad está quebrado (ele não passa pelo `inicio.py` nem pelo chat). Até a Etapa E, abra assim, dentro da pasta `NOMAD`:
+
+```
+python -I -B -X utf8 nomad\atualizar.py              (janela)
+python -I -B -X utf8 nomad\atualizar.py --terminal   (sem janela)
+```
+
+Na Etapa E ele vira o `AtualizarNomad.exe` assinado, com atalho no menu Iniciar. O `/atualizar` do chat (e o botão Atualizar da janela) usa o mesmo código e o mesmo menu.
+
+Antes de tudo, ele confere o Nomad e mostra se é OFICIAL ou NÃO OFICIAL.
+
+- **[1] Versão oficial (recomendada):** baixa a mais nova dos Releases do GitHub. Só aceita o pacote com a assinatura do GitHub. Num Nomad com arquivos alterados, reinstala mesmo que seja a mesma versão.
+- **[2] Outro link ou arquivo:** link do GitHub de outra pessoa ou arquivo `.nomad`/`.zip`. Sem a assinatura oficial é NÃO OFICIAL: qualquer pessoa pode instalar, depois de um aviso forte e de digitar `NAO OFICIAL`. Num Nomad com arquivos alterados, não é aceito.
+- **[3] Outra instalação:** atualiza outra cópia (outra pasta ou HD), que precisa estar íntegra.
+- **[4] Voltar à versão anterior:** usa o backup guardado a cada atualização (em `pcs/<id>/atualizacoes`). Mostra a versão e se ela era oficial, e pede para digitar `VOLTAR`.
+- **[5] Reparar:** baixa de novo o que estiver faltando: o código pelo pacote oficial; o motor e o modelo pela lista oficial de downloads. Arquivos alterados não são "aprovados": use [1].
+
+Se os arquivos do próprio atualizador foram alterados, ele avisa e para: nesse caso, reinstale o Nomad pelo instalador oficial.
+
+O Nomad não procura versões novas sozinho: só quando você usa o Atualizar Nomad ou o `/atualizar`.
 
 ---
 
@@ -179,8 +205,8 @@ No app, o motor e o modelo chegam depois da instalação. Se **só** eles estive
 O código-fonte é um só. O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera as duas:
 
 ```
-python construir.py publica     → dist\NOMAD_7.7_publica\NOMAD  e  dist\NOMAD_7.7_publica.zip
-python construir.py dev         → dist\NOMAD_7.7_dev\NOMAD      e  dist\NOMAD_7.7_dev.zip
+python construir.py publica     → dist\NOMAD_7.8_publica\NOMAD  e  dist\NOMAD_7.8_publica.zip
+python construir.py dev         → dist\NOMAD_7.8_dev\NOMAD      e  dist\NOMAD_7.8_dev.zip
 ```
 
 | | Pública (o app de todo mundo) | Desenvolvedor (só sua) |

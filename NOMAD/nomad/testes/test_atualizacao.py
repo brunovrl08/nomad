@@ -528,7 +528,7 @@ class TestChatAtualizacao(unittest.TestCase):
         texto = self.conversar("/empacotar x.zip", "/sair", edicao="d")
         self.assertIn("Comando desconhecido", texto)                     # o /empacotar não existe mais
 
-        texto = self.conversar(f'/atualizar "{pacote}"', "1", "ATUALIZAR")
+        texto = self.conversar(f'/atualizar "{pacote}"', "ATUALIZAR")
         self.assertIn("Versão OFICIAL", texto)
         self.assertIn("Nomad atualizado para a versão 9.9.9-teste", texto)
         self.assertIn("Impressão digital NOVA", texto)
@@ -548,15 +548,12 @@ class TestChatAtualizacao(unittest.TestCase):
     def test_recusa_versao_antiga_e_assinatura_falsa(self):
         velho, _ = at.criar_pacote(self.zip_real("0.0.1").read_bytes(), CHAVE_TESTE)
         (self.downloads / "velho.nomad").write_bytes(velho)
-        texto = self.conversar(f"/atualizar {self.downloads / 'velho.nomad'}", "1")
+        texto = self.conversar(f"/atualizar {self.downloads / 'velho.nomad'}")
         self.assertIn("não volta para versões antigas", texto)
 
         falso, _ = at.criar_pacote(self.zip_real("9.9.9-teste").read_bytes(), b"chave do atacante".ljust(32, b"!"))
         (self.downloads / "falso.nomad").write_bytes(falso)
-        texto = self.conversar(f"/atualizar {self.downloads / 'falso.nomad'}", "1", "NAO OFICIAL", "ATUALIZAR")
-        self.assertIn("só podem ser instaladas pelo nomad-D", texto)        # no nomad-P nem pergunta
-        self.assertNotIn("Nomad atualizado", texto)
-        texto = self.conversar(f"/atualizar {self.downloads / 'falso.nomad'}", "1", "sim", edicao="d")  # "sim" não basta
+        texto = self.conversar(f"/atualizar {self.downloads / 'falso.nomad'}", "sim")     # "sim" não basta
         self.assertIn("VERSÃO NÃO OFICIAL", texto)
         self.assertIn("SEM a assinatura oficial", texto)
         self.assertIn("cancelada", texto)
@@ -633,9 +630,9 @@ class TestChatAtualizacao(unittest.TestCase):
                                  (b"", "não devolveu nada"),
                                  (b"MZ\x90\x00 um executavel qualquer", "nada a ver com o Nomad"),
                                  (lixo.getvalue(), "não é o Nomad")):
-            for respostas in (("s",), ("n", self.LINK)):
+            for respostas in (("1", "s"), ("2", self.LINK)):
                 with self.subTest(trecho=trecho, respostas=respostas):
-                    texto = self.conversar_baixando(conteudo, "/atualizar", "1", *respostas, "NAO OFICIAL",
+                    texto = self.conversar_baixando(conteudo, "/atualizar", *respostas, "NAO OFICIAL",
                                                     "ATUALIZAR", edicao="d")
                     self.assertIn("NADA FOI INSTALADO", texto)
                     self.assertIn(trecho, texto)
@@ -645,9 +642,8 @@ class TestChatAtualizacao(unittest.TestCase):
         self.configurar_link_oficial(self.LINK)
         outro = "https://github.com/alguem/nomad-fork"
         zip_bytes = self.zip_real("9.9.9-fork").read_bytes()
-        texto = self.conversar_baixando(zip_bytes, "/atualizar", "1", "n", outro, "nao oficial", "ATUALIZAR",
-                                        edicao="d")
-        self.assertGreaterEqual(texto.count("VERSÃO NÃO OFICIAL"), 2)          # antes do link e antes de instalar
+        texto = self.conversar_baixando(zip_bytes, "/atualizar", "2", outro, "nao oficial", "ATUALIZAR")
+        self.assertIn("VERSÃO NÃO OFICIAL", texto)                              # aviso forte antes de instalar
         self.assertIn("versão 9.9.9-fork (NÃO OFICIAL)", texto)
         registro = json.loads((self.sessao.pc.pasta / "atualizacoes" / "historico.jsonl")
                               .read_text(encoding="utf-8").splitlines()[-1])
@@ -657,11 +653,12 @@ class TestChatAtualizacao(unittest.TestCase):
         self.assertEqual(integridade.estado_assinatura(integridade.carregar_manifesto(self.raiz), PUB_TESTE), "ausente")
 
     def test_nao_oficial_cancelado(self):
-        texto = self.conversar("/atualizar", "1", "n", "", edicao="d")
+        texto = self.conversar("/atualizar", "2", "")
+        self.assertIn("Nada foi feito", texto)
+        texto = self.conversar_baixando(self.zip_real("9.9.9-fork").read_bytes(), "/atualizar", "2",
+                                        "https://github.com/alguem/nomad-fork", "")
         self.assertIn("VERSÃO NÃO OFICIAL", texto)
         self.assertIn("cancelada", texto)
-        texto = self.conversar_baixando(self.zip_real("9.9.9-fork").read_bytes(), "/atualizar", "1", "n", self.LINK, "",
-                                        edicao="d")
         self.assertIn("cancelada", texto)
         self.assertNadaMudou()
 
@@ -740,17 +737,15 @@ class TestChatAtualizacao(unittest.TestCase):
         self.assertIn("Nada foi baixado", texto)
         self.assertNadaMudou()
 
-    def test_nao_oficial_so_no_nomad_d(self):
-        for edicao in ("p", "l"):
-            texto = self.conversar("/atualizar", "1", "n", "https://github.com/alguem/nomad-fork", edicao=edicao)
-            self.assertIn("só podem ser instaladas pelo nomad-D", texto)
-            self.assertNotIn("Link do GitHub da versão", texto)
+    def test_nao_oficial_para_qualquer_pessoa_com_nao_oficial_digitado(self):
         zip_bytes = self.zip_real("9.9.9-fork").read_bytes()
         (self.downloads / "fork.zip").write_bytes(zip_bytes)
-        texto = self.conversar(f"/atualizar {self.downloads / 'fork.zip'}", "1", "NAO OFICIAL", "ATUALIZAR")
-        self.assertIn("só podem ser instaladas pelo nomad-D", texto)
+        texto = self.conversar(f"/atualizar {self.downloads / 'fork.zip'}", "s", edicao="l")   # botão "Sim" não vale
+        self.assertIn("VERSÃO NÃO OFICIAL", texto)
         self.assertNotIn("Nomad atualizado", texto)
         self.assertNadaMudou()
+        texto = self.conversar(f"/atualizar {self.downloads / 'fork.zip'}", "NAO OFICIAL", "ATUALIZAR", edicao="l")
+        self.assertIn("versão 9.9.9-fork (NÃO OFICIAL)", texto)
 
     # ---- atualizar OUTRO Nomad (outro HD ou outra pasta) ----
     def outra_copia(self):
@@ -766,10 +761,10 @@ class TestChatAtualizacao(unittest.TestCase):
     def test_atualizar_outro_local(self):
         outro = self.outra_copia()
         pacote = self.pacote_oficial()
-        texto = self.conversar(f'/atualizar "{pacote}"', "2", str(outro.parent), "ATUALIZAR", "/status")
+        texto = self.conversar("/atualizar", "3", str(outro.parent), "2", str(pacote), "ATUALIZAR", "/status")
         self.assertIn("íntegro", texto)
         self.assertIn("Nomad atualizado para a versão 9.9.9-teste.", texto)
-        self.assertIn("continua aberto", texto)
+        self.assertIn("já pode ser usada", texto)
         self.assertIn("INTEGRIDADE", texto)                                   # o chat continuou
         self.assertIn("9.9.9-teste", (outro / "nomad" / "__init__.py").read_text(encoding="utf-8"))
         self.assertTrue(integridade.verificar(outro, integridade.carregar_manifesto(outro)).ok)
@@ -779,13 +774,13 @@ class TestChatAtualizacao(unittest.TestCase):
 
     def test_outro_local_invalido_ou_adulterado(self):
         pacote = self.pacote_oficial()
-        texto = self.conversar(f'/atualizar "{pacote}"', "2", str(self.downloads / "nada_aqui"))
+        texto = self.conversar("/atualizar", "3", str(self.downloads / "nada_aqui"))
         self.assertIn("não encontrei um Nomad", texto)
-        texto = self.conversar(f'/atualizar "{pacote}"', "2", "pasta/relativa")
+        texto = self.conversar("/atualizar", "3", "pasta/relativa")
         self.assertIn("caminho completo", texto)
         outro = self.outra_copia()
         (outro / "motor" / "koboldcpp.exe").write_bytes(b"trocado por um virus")
-        texto = self.conversar(f'/atualizar "{pacote}"', "2", str(outro), "ATUALIZAR")
+        texto = self.conversar("/atualizar", "3", str(outro), "2", str(pacote), "ATUALIZAR")
         self.assertIn("falhou na verificação de integridade", texto)
         self.assertNotIn("Nomad atualizado", texto)
         self.assertNotIn("9.9.9", (outro / "nomad" / "__init__.py").read_text(encoding="utf-8"))
@@ -794,7 +789,7 @@ class TestChatAtualizacao(unittest.TestCase):
         outro = self.outra_copia()
         (outro / "nomad" / "__init__.py").write_text('VERSAO = "9.9.9-teste"\n', encoding="utf-8")
         integridade.salvar_manifesto(outro, integridade.gerar_manifesto(outro))
-        texto = self.conversar(f'/atualizar "{self.pacote_oficial()}"', "2", str(outro), "n")
+        texto = self.conversar("/atualizar", "3", str(outro), "2", str(self.pacote_oficial()), "n")
         self.assertIn("já está na versão mais recente (9.9.9-teste)", texto)
 
     def test_outro_local_com_motor_faltando(self):
@@ -802,7 +797,8 @@ class TestChatAtualizacao(unittest.TestCase):
         (outro / "motor" / "koboldcpp.exe").unlink()
         pacote, itens, arquivos = self.pasta_com("9.9.9-teste", outros=[("koboldcpp.exe", b"x")])
         with mock.patch.object(at, "_abrir_url", github_falso(arquivos)):
-            texto = self.conversar_baixando(pacote, "/atualizar", "2", str(outro), "s", "ATUALIZAR", "s", pasta=itens)
+            texto = self.conversar_baixando(pacote, "/atualizar", "3", str(outro), "1", "s", "ATUALIZAR", "s",
+                                            pasta=itens)
         self.assertIn("faltam 1 arquivo(s)", texto)
         self.assertIn("[✓] recuperado: motor/koboldcpp.exe", texto)
         self.assertIn("Nomad atualizado para a versão 9.9.9-teste", texto)
@@ -810,7 +806,7 @@ class TestChatAtualizacao(unittest.TestCase):
         self.assertNadaMudou()
 
     def test_mesmo_caminho_e_local(self):
-        texto = self.conversar(f'/atualizar "{self.pacote_oficial()}"', "2", str(self.raiz), "ATUALIZAR")
+        texto = self.conversar("/atualizar", "3", str(self.raiz), "2", str(self.pacote_oficial()), "ATUALIZAR")
         self.assertIn("O Nomad vai fechar agora", texto)
 
 
