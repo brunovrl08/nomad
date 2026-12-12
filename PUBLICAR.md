@@ -39,9 +39,12 @@ Troque o valor em `NOMAD/nomad/chave_publica.py` pela chave pública e envie par
 
 1. Atualize `VERSAO` em `NOMAD/nomad/__init__.py` (dois números, ex.: `7.6`).
 2. Escreva as novidades em `CHANGELOG.md`, numa seção `## 7.6`.
-3. Envie para o `main` e espere o fluxo **Testes** ficar verde.
-4. Crie a tag e envie: `git tag v7.6` e `git push origin v7.6` (ou crie uma Release com a tag `v7.6` pelo site).
+3. Leve para o `main` (pull request) e espere o fluxo **Testes** ficar verde.
+4. No site do GitHub, abra **Releases → Draft a new release**:
+   - em **Choose a tag**, digite `v7.6` e clique em **Create new tag: v7.6 on publish** (alvo: `main`);
+   - o título e o texto podem ficar vazios: o GitHub Actions preenche com o CHANGELOG;
+   - clique em **Publish release**.
 5. Em **Actions → Publicar versão oficial**, espere os testes e clique em **Review deployments → assinatura → Approve and deploy**.
-6. Pronto: `NOMAD_7.6.nomad` aparece nas Releases, assinado. O `/atualizar` de todo mundo encontra a versão nova.
+6. Pronto: `NOMAD_7.6.nomad` aparece anexado à Release, assinado. O `/atualizar` de todo mundo encontra a versão nova.
 
-Se a tag não bater com a `VERSAO` do código, ou a chave secreta não bater com a chave pública do código, nada é publicado.
+Se a tag não bater com a `VERSAO` do código, ou a chave secreta não bater com a chave pública do código, nada é anexado. Nesse caso, apague a Release e a tag, corrija e publique de novo.
