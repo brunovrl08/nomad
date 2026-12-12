@@ -21,8 +21,8 @@
     "normal": {
       "geral": [
         {"nome": "Qwen3.6 35B-A3B (MoE)", "arquivo": "modelo/normal/Qwen3.6-35B-A3B-Q4_K_M.gguf", "ram_minima_gb": 32, "contexto": 16384},
-        {"nome": "Qwen3.5 9B (IQ4_XS, mais rápida)", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-IQ4_XS.gguf", "ram_minima_gb": 0, "contexto": 16384},
-        {"nome": "Qwen3.5 9B", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-Q4_K_M.gguf", "ram_minima_gb": 0, "contexto": 16384}
+        {"nome": "Qwen3.5 9B", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-Q4_K_M.gguf", "ram_minima_gb": 0, "contexto": 16384},
+        {"nome": "Qwen3.5 9B (IQ4_XS, mais rápida)", "arquivo": "modelo/normal/Qwen_Qwen3.5-9B-IQ4_XS.gguf", "ram_minima_gb": 0, "contexto": 16384}
       ],
       "_ajuda_codigo": "Modelo dedicado a código. Se nenhum estiver no HD ou couber na RAM, o Nomad usa o modelo geral.",
       "codigo": [

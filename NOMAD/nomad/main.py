@@ -33,8 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import (atualizacao, banner, chave_publica, desempenho, distribuicao, edicoes, idioma, integridade, local,
-               preferencias, protecao_hd, reparo, sons, terminal, versoes)
+from . import (atualizacao, baixador, banner, chave_publica, desempenho, distribuicao, edicoes, idioma, integridade, local,
+               preferencias, primeira_abertura, protecao_hd, reparo, sons, terminal, versoes)
 from .catalogo import Nivel
 from .cerebro import Cerebro
 from .ferramentas import ErroFerramenta, contexto_padrao, criar_executores
@@ -89,6 +89,7 @@ COMANDOS: tuple[Comando, ...] = (
             uso="/pensamento [mostrar|esconder]"),
     Comando("/nova", "começa uma conversa nova (a IA esquece a anterior)",
             "starts a new conversation (the AI forgets the previous one)"),
+    Comando("/baixar", "baixa o motor e o modelo de IA desta edição", "downloads this edition's AI engine and model"),
     Comando("/atualizar", "atualiza o Nomad e baixa arquivos que estiverem faltando",
             "updates Nomad and downloads missing files", uso="/atualizar [link do GitHub ou arquivo]"),
     Comando("/quarentena", "lista e restaura arquivos isolados", "lists and restores isolated files",
@@ -549,10 +550,36 @@ class Chat:
             self.escrever(T("Nada foi alterado.", "Nothing was changed."), "cinza")
             return None
         anterior = (e.versao, e.modelo_geral)
+        primeira_abertura.oferecer(self.s, codigo, self.perguntar, self.escrever)   # falta o modelo? oferece baixar
         self.s.versao_ia_dev = None
         self.s.definir_edicao(codigo)
         self._depois_de_trocar(anterior)
         self.abrir()
+
+    # ---------------------------------------------------------- /baixar --
+    def cmd_baixar(self, _args):
+        """Baixa o motor e o modelo que faltam para a edição em uso (mesmo fluxo da primeira abertura)."""
+        codigo = self.s.edicao_codigo
+        if codigo == "0":
+            self.escrever(T("O nomad-0 não usa IA. Para usar a IA, escolha o nomad-P ou o nomad-L com /versao.",
+                            "nomad-0 does not use AI. To use the AI, choose nomad-P or nomad-L with /versao."))
+            return None
+        try:
+            faltam = primeira_abertura.itens_necessarios(self.s, codigo)
+        except baixador.ErroDownload as e:
+            self.escrever(T(f"Não foi possível preparar os downloads: {e}.", f"Could not prepare the downloads: {e}."),
+                          "vermelho")
+            return None
+        if not faltam:
+            self.escrever(T("Nada a baixar: o motor e o modelo desta edição já estão aqui.",
+                            "Nothing to download: this edition's engine and model are already here."), "verde")
+            return None
+        e = self.s.escolha
+        anterior = (e.versao, e.modelo_geral)
+        if primeira_abertura.oferecer(self.s, codigo, self.perguntar, self.escrever):
+            self.s.reescolher_versao()
+            self._depois_de_trocar(anterior)
+        return None
 
     # ---------------------------------------------------------- /idioma --
     def cmd_idioma(self, args):

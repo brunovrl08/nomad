@@ -376,6 +376,8 @@ def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
     if codigo is None:
         mostrar(idioma.T("Tudo bem. O Nomad foi encerrado.", "All right. Nomad was closed."))
         return 0
+    from nomad import primeira_abertura
+    primeira_abertura.oferecer(sessao, codigo, perguntar, mostrar)     # falta motor ou modelo? oferece baixar
     sessao.definir_edicao(codigo)
     from nomad.main import executar_chat
     return executar_chat(sessao, perguntar, mostrar)

@@ -29,3 +29,26 @@ jobs:
         run: python -B -m unittest discover -s nomad\testes -t . -v
       - name: Gerar a versão pública (com a conferência)
         run: python -B construir.py publica
+
+  python_portatil:
+    name: Python portátil com Tkinter
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+      - name: Baixar o Python embeddable oficial
+        shell: pwsh
+        run: |
+          $url = python -c "import python_portatil as p; print(p.URL_EMBED)"
+          Invoke-WebRequest -Uri $url -OutFile embed.zip
+          (Get-FileHash embed.zip -Algorithm SHA256).Hash.ToLower()
+      - name: Montar e conferir (abre o Tkinter)
+        run: python -B python_portatil.py embed.zip --saida dist\python
+      - name: A janela do Nomad abre com o Python portátil
+        working-directory: NOMAD
+        run: ..\dist\python\python.exe -I -B -X utf8 -c "import sys; sys.path.insert(0, '.'); import tkinter; from nomad import janela, ponte; r = tkinter.Tk(); janela.Janela(r, ponte.Ponte()); r.update(); r.destroy(); print('janela ok')"
