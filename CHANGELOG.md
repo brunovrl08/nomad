@@ -6,8 +6,10 @@ Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a
 
 - **O aplicativo do Nomad:** janela nova (CustomTkinter) com barra lateral: Início, Conversa, Verificar, Quarentena, Histórico e Ajustes. Abre com `--janela`, como antes; a janela de chat antiga continua com `--classica` e entra sozinha se o aplicativo não abrir.
 - **Início com os dados do PC:** processador, placa de vídeo, memória RAM, disco, sistema, tempo ligado, rede, processos e quarentena, atualizados a cada 2 segundos. Só leitura, sem administrador e sem internet.
-- **Conversa como segunda aba**, com tudo o que a janela de chat tinha. Quando o Nomad pede uma resposta, o aplicativo volta para ela.
-- **Ajustes** com o resumo das três edições e botões para os comandos de sempre.
+- **Conversa como segunda aba**, com tudo o que a janela de chat tinha.
+- **Abas que funcionam sozinhas:** Verificar (mineradoras, ransomware, processos pesados), Quarentena (Restaurar e Apagar), Histórico (Desfazer uma ação ou o pedido inteiro) e Ajustes (edição, idioma, explicação, sons, fundo translúcido e manutenção). O resultado aparece na aba; confirmações aparecem numa janelinha por cima dela (as fortes continuam digitadas).
+- Comandos novos: `/procurar mineradoras|ransomware|processos`, `/quarentena apagar <id>` (vai para a Lixeira, só pelo usuário), `/historico desfazer <id>` e `/historico pedido <id>`, `/fundo automatico|ligado|desligado`.
+- **Fundo translúcido do Windows 11** (ex.: Windhawk): o aplicativo percebe o vidro e se ajusta (cantos desenhados de outro jeito, fundo de vidro, cartões sólidos).
 - **Logo nova** ("Porteiro N") e cores do aplicativo tiradas dela. A edição Nomad passa de ciano para azul.
 - O CustomTkinter, o darkdetect e o packaging vão junto em `nomad/_libs` (conferidos com os hashes do PyPI e cobertos pelo manifesto).
 
