@@ -250,7 +250,7 @@ class TestChatNaJanela(unittest.TestCase):
         self.assertTrue(esperar(lambda: p.esperando))
         e = p.estado()
         self.assertEqual((e["edicao"], e["cor"], e["idioma"], e["nome"], e["versao"]),
-                         ("Nomad", "ciano", "pt", NOME, VERSAO))
+                         ("Nomad", "azul", "pt", NOME, VERSAO))
         self.assertFalse(e["oficial"])                   # manifesto de teste, sem assinatura do GitHub
         self.assertNotIn("Qwen", repr(e))                # nunca o nome do modelo
         self.responder(p, "/status")

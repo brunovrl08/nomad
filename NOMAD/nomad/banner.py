@@ -2,7 +2,7 @@
 Tela de abertura do Nomad.
 
 - Limpa a tela e mostra SOMENTE o banner (nada de painel de status).
-- Uma cor por edição: nomad-P em ciano, nomad-L em verde, nomad-D em magenta
+- Uma cor por edição: o Nomad em azul (a cor da logo), nomad-L em verde, nomad-D em magenta
   e nomad-0 (sem IA) em vermelho. O nomad-D sem IA aparece em vermelho.
 - Logo abaixo, "Created by: brunovrl08" em cinza, alinhado à direita,
   terminando na mesma coluna que o fim do banner.

@@ -81,9 +81,14 @@ def conferir_publica(raiz: Path, python: str = sys.executable) -> None:
             raise ErroConstrucao(f"{rel} não pode estar na versão pública")
     if LINHA_PUBLICA + "\n" not in (raiz / "nomad" / "distribuicao.py").read_text(encoding="utf-8"):
         raise ErroConstrucao("distribuicao.py não está marcado como público")
+    # 8.0: o aplicativo precisa do CustomTkinter (nomad/_libs) e da logo (nomad/recursos).
+    for rel in ("nomad/_libs/customtkinter/__init__.py", "nomad/_libs/darkdetect/__init__.py",
+                "nomad/_libs/packaging/version.py", "nomad/recursos/nomad.ico", "nomad/recursos/logo_36.png"):
+        if not (raiz / rel).is_file():
+            raise ErroConstrucao(f"falta {rel} na versão pública")
     # O Nomad público precisa carregar e só ter as edições Nomad, nomad-L e nomad-0.
     teste = ("import sys; sys.dont_write_bytecode = True\n"
-             "import nomad.main, nomad.inicio, nomad.sessao, nomad.atualizar, nomad.distribuicao as d\n"
+             "import nomad.main, nomad.inicio, nomad.sessao, nomad.atualizar, nomad.app, nomad.distribuicao as d\n"
              "from nomad import edicoes\n"
              "assert d.DESENVOLVEDOR is False and edicoes.EDICOES == ('p', 'l', '0')\n")
     r = subprocess.run([python, "-B", "-c", teste], cwd=str(raiz), capture_output=True, text=True, timeout=120)

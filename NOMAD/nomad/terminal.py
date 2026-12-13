@@ -11,7 +11,7 @@ import os
 import sys
 import time
 
-_CORES = {"vermelho": "91", "amarelo": "93", "verde": "92", "ciano": "96", "cinza": "90", "magenta": "95",
+_CORES = {"vermelho": "91", "amarelo": "93", "verde": "92", "ciano": "96", "azul": "94", "cinza": "90", "magenta": "95",
           "negrito": "1", "italico": "3"}
 _ansi = False
 # Na janela gráfica: recebe (rótulo, fração de 0 a 1) e, no fim, (rótulo, None).

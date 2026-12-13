@@ -31,7 +31,7 @@ from . import NOME, VERSAO, edicoes, idioma
 # ---------------------------------------------------------------------------
 # Texto com cores ANSI → segmentos com etiquetas (tags) da janela
 # ---------------------------------------------------------------------------
-_CODIGO_PARA_COR = {"91": "vermelho", "93": "amarelo", "92": "verde", "96": "ciano", "90": "cinza", "95": "magenta"}
+_CODIGO_PARA_COR = {"91": "vermelho", "93": "amarelo", "92": "verde", "96": "ciano", "94": "azul", "90": "cinza", "95": "magenta"}
 _ESTILOS = {"1": "negrito", "3": "italico"}
 _SEQUENCIA = re.compile(r"(\x1b\[[0-9;?]*[A-Za-z]|\r\n|\r|\n)")
 _SO_SEQUENCIAS = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")

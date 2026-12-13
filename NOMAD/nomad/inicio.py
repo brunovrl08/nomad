@@ -35,8 +35,9 @@ Motor e modelo copiados de outra cópia (sem estar no manifesto) são aceitos
 se o SHA-256 bater com a lista oficial de downloads (nomad/downloads.json):
 o Nomad confere o arquivo inteiro uma vez e registra no manifesto.
 
-Com --janela (iniciar_nomad.bat --janela; no app instalado, o atalho): tudo numa janela
-gráfica de chat. Se a janela não puder abrir, o Nomad continua no terminal.
+Com --janela (iniciar_nomad.bat --janela; no app instalado, o atalho): o aplicativo do
+Nomad (8.0, app.py). Se ele não abrir, a janela de chat antiga (janela.py; também com
+--classica); se nem ela abrir, o Nomad continua no terminal.
 """
 from __future__ import annotations
 
@@ -154,15 +155,18 @@ def _ajuda(mostrar) -> None:
     mostrar("  (sem comando)         verifica o Nomad, pede consentimento e abre o menu (Nomad, L ou 0)")
     mostrar("  /status               impressão digital, assinatura, modo e ID deste PC")
     mostrar("  /verificar_completo   confere TODOS os arquivos byte a byte (inclusive modelos)")
-    mostrar("  --janela              abre a janela gráfica de chat (sem comando)")
+    mostrar("  --janela              abre o aplicativo do Nomad (sem comando)")
+    mostrar("  --classica            abre a janela de chat antiga, sem o aplicativo")
     mostrar("  /proteger             aplica as permissões NTFS no HD (só no modo portátil)")
     mostrar("  /destravar            remove as permissões (só no modo portátil)")
 
 
 def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
     # --janela: abre a janela gráfica (o app usa pythonw, sem terminal). --terminal: o padrão.
-    na_janela = "--janela" in argv
-    argv = [a for a in argv if a not in ("--janela", "--terminal")]
+    # --classica: a janela de chat antiga (sem o aplicativo da 8.0).
+    na_janela = "--janela" in argv or "--classica" in argv
+    classica = "--classica" in argv
+    argv = [a for a in argv if a not in ("--janela", "--terminal", "--classica")]
     comando = argv[0].strip().lower() if argv else ""
     if comando and comando not in COMANDOS:
         mostrar(f"Comando desconhecido: {comando}")
@@ -188,11 +192,20 @@ def principal(argv: list[str], perguntar=input, mostrar=print) -> int:
     if na_janela and not comando:
         def fluxo(p, m) -> int:
             return _continuar(comando, hashes, problema_manifesto, p, m)
-        try:
-            from nomad import janela                   # também passa pelo importador verificado
-            codigo = janela.abrir(fluxo)
-        except ImportError:
-            codigo = None                              # janela.py alterada: o terminal mostra o problema
+        codigo = None
+        if not classica:
+            # 8.0: o aplicativo (CustomTkinter). Sem ele, a janela de chat antiga; sem ela, o terminal.
+            try:
+                from nomad import app                  # também passa pelo importador verificado
+                codigo = app.abrir(fluxo)
+            except ImportError:
+                codigo = None
+        if codigo is None:
+            try:
+                from nomad import janela               # também passa pelo importador verificado
+                codigo = janela.abrir(fluxo)
+            except ImportError:
+                codigo = None                          # janela.py alterada: o terminal mostra o problema
         if codigo is not None:
             return codigo
         console_novo = _garantir_console()

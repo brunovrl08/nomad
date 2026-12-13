@@ -2,6 +2,15 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 8.0
+
+- **O aplicativo do Nomad:** janela nova (CustomTkinter) com barra lateral: Início, Conversa, Verificar, Quarentena, Histórico e Ajustes. Abre com `--janela`, como antes; a janela de chat antiga continua com `--classica` e entra sozinha se o aplicativo não abrir.
+- **Início com os dados do PC:** processador, placa de vídeo, memória RAM, disco, sistema, tempo ligado, rede, processos e quarentena, atualizados a cada 2 segundos. Só leitura, sem administrador e sem internet.
+- **Conversa como segunda aba**, com tudo o que a janela de chat tinha. Quando o Nomad pede uma resposta, o aplicativo volta para ela.
+- **Ajustes** com o resumo das três edições e botões para os comandos de sempre.
+- **Logo nova** ("Porteiro N") e cores do aplicativo tiradas dela. A edição Nomad passa de ciano para azul.
+- O CustomTkinter, o darkdetect e o packaging vão junto em `nomad/_libs` (conferidos com os hashes do PyPI e cobertos pelo manifesto).
+
 ## 7.9
 
 - **Saiu o nomad-D**, junto com a distribuição de desenvolvedor e os comandos `/assinar_manifesto`, `/proteger` e `/destravar` do chat. Existe só a versão pública. No modo portátil, `iniciar_nomad.bat /proteger` e `/destravar` continuam existindo.
