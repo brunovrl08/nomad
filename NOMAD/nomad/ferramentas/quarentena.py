@@ -182,3 +182,37 @@ class Quarentena:
         alvo["restaurado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
         self._gravar(itens)
         return Resultado(f"Restaurado da quarentena: {origem}.", {"tipo": "restaurado", "caminho": origem})
+
+    # ------------------------------------------------------------ apagar --
+    def apagar(self, id_item: str, lixeira) -> Resultado:
+        """Manda o arquivo isolado (ainda com a extensão .nomad_q) para a Lixeira do Windows.
+
+        Só pelo usuário (comando /quarentena apagar ou a aba Quarentena), nunca pela IA. O arquivo
+        continua com a extensão trocada na Lixeira, então não abre com dois cliques. O Nomad não
+        desfaz isso: quem quiser de volta usa a Lixeira do Windows.
+        """
+        itens = self.itens()
+        alvo = next((i for i in itens if i["id"] == (id_item or "").strip().lower()), None)
+        if alvo is None or alvo.get("estado") != "isolado":
+            raise ErroFerramenta("esse item não está na quarentena")
+        if alvo.get("pc_id") != self.pc_id:
+            raise ErroFerramenta(f"esse arquivo foi isolado em outro PC ({alvo.get('pc_nome')}) e só pode ser "
+                                 "apagado nele")
+        nome = Path(str(alvo.get("arquivo", ""))).name
+        guardado = self.pasta / nome
+        if not nome.endswith(EXTENSAO) or guardado.is_symlink() or not guardado.is_file():
+            raise ErroFerramenta("o arquivo da quarentena sumiu; nada foi apagado")
+        try:
+            _gravavel(guardado)
+            lixeira.enviar(str(guardado))
+        except Exception as e:  # noqa: BLE001 — Lixeira indisponível, arquivo em uso...
+            if guardado.exists():
+                try:
+                    os.chmod(guardado, stat.S_IREAD)
+                except OSError:
+                    pass
+            raise ErroFerramenta(f"não foi possível mandar para a Lixeira ({e})") from None
+        alvo["estado"] = "apagado"
+        alvo["apagado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        self._gravar(itens)
+        return Resultado(f"Apagado da quarentena (foi para a Lixeira do Windows): {alvo.get('origem')}.", None)

@@ -109,6 +109,7 @@ class Janela:
         self._historico: list[str] = []
         self._pos_historico = 0
         self._ultimo_estado: dict = {}
+        self.observador: Callable[[tuple], None] | None = None
 
         self.embutida = pai is not None
         base = pai if pai is not None else raiz
@@ -297,6 +298,14 @@ class Janela:
             return True
 
     def tratar(self, ev: tuple) -> None:
+        self._tratar(ev)
+        if self.observador is not None:            # o aplicativo (8.0) acompanha o que o Nomad escreve e pergunta
+            try:
+                self.observador(ev)
+            except self.tk.TclError:
+                pass
+
+    def _tratar(self, ev: tuple) -> None:
         tipo = ev[0]
         if tipo == "linha":
             self._linha(ev[1])

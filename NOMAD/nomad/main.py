@@ -30,11 +30,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import (atualizador, baixador, banner, desempenho, edicoes, idioma, integridade, ponte, preferencias,
+from . import (aparencia, atualizador, baixador, banner, desempenho, edicoes, idioma, integridade, ponte, preferencias,
                primeira_abertura, sons, terminal, versoes)
 from .catalogo import Nivel
 from .cerebro import Cerebro
 from .ferramentas import ErroFerramenta, contexto_padrao, criar_executores
+from .ferramentas.arquivos import Resultado
 from .historico import Historico, inverso
 from .registro import Registro
 from .idioma import T, sim
@@ -80,12 +81,18 @@ COMANDOS: tuple[Comando, ...] = (
     Comando("/baixar", "baixa o motor e o modelo de IA desta edição", "downloads this edition's AI engine and model"),
     Comando("/atualizar", "atualiza, repara ou volta a versão do Nomad (mesmo que o Atualizar Nomad)",
             "updates, repairs or rolls back Nomad (same as Update Nomad)", uso="/atualizar [link do GitHub ou arquivo]"),
-    Comando("/quarentena", "lista e restaura arquivos isolados", "lists and restores isolated files",
-            uso="/quarentena [restaurar <id>]"),
+    Comando("/quarentena", "lista, restaura ou apaga arquivos isolados", "lists, restores or deletes isolated files",
+            uso="/quarentena [restaurar <id> | apagar <id>]"),
+    Comando("/procurar", "procura mineradoras, sinais de ransomware ou processos pesados",
+            "looks for crypto miners, ransomware signs or heavy processes",
+            uso="/procurar mineradoras|ransomware|processos"),
+    Comando("/fundo", "fundo translúcido do aplicativo (Windows 11)", "translucent app background (Windows 11)",
+            uso="/fundo ligado|desligado"),
     Comando("/simular", "liga ou desliga o modo simulação (mostra sem executar)",
             "turns simulation mode on or off (shows without running)"),
     Comando("/desfazer", "desfaz a última ação", "undoes the last action"),
-    Comando("/historico", "ações feitas e o que dá para desfazer", "actions taken and what can be undone"),
+    Comando("/historico", "ações feitas e o que dá para desfazer", "actions taken and what can be undone",
+            uso="/historico [desfazer <id> | pedido <id>]"),
     Comando("/limpar", "limpa a tela", "clears the screen"),
     Comando("/sair", "fecha o Nomad", "closes Nomad"),
     Comando("/logs", "exporta ou apaga os registros deste PC", "exports or deletes this PC's logs"),
@@ -215,9 +222,13 @@ class Chat:
         # Para a tela Início do aplicativo (8.0): só leitura, nada aqui muda o PC.
         hw = self.s.compat.hardware
         estado.update({"gpu_nome": hw.gpu_nome, "vram_gb": hw.vram_gb, "ram_total_gb": hw.ram_total_gb,
-                       "impressao": self.s.manifesto.impressao_digital, "quarentena": None})
+                       "impressao": self.s.manifesto.impressao_digital, "quarentena": None,
+                       "som": sons.ligado(), "fundo": aparencia.ler_preferencia(self.s.raiz),
+                       # As abas Quarentena e Histórico só LEEM estes arquivos; mudanças passam pelos comandos.
+                       "pasta_quarentena": str(self.ctx.quarentena.pasta), "pc_id": self.s.pc.id,
+                       "arquivo_historico": str(self.historico_acoes.arquivo)})
         try:
-            estado["quarentena"] = len(self.ctx.quarentena.itens())
+            estado["quarentena"] = sum(1 for i in self.ctx.quarentena.itens() if i.get("estado") == "isolado")
         except Exception:  # noqa: BLE001 — sem quarentena ainda (ou índice ilegível): a tela mostra "—"
             pass
         return estado
@@ -708,9 +719,11 @@ class Chat:
                                     argumentos={"id_item": args[1]}, resultado=r.texto)
             self.escrever(r.texto, "verde")
             return None
+        if args and args[0] in ("apagar", "delete"):
+            return self._apagar_da_quarentena(args[1] if len(args) > 1 else "")
         if args:
-            self.escrever(T("Uso: /quarentena ou /quarentena restaurar <id>",
-                            "Usage: /quarentena or /quarentena restaurar <id>"), "amarelo")
+            self.escrever(T("Uso: /quarentena, /quarentena restaurar <id> ou /quarentena apagar <id>",
+                            "Usage: /quarentena, /quarentena restaurar <id> or /quarentena apagar <id>"), "amarelo")
             return None
         self.escrever(q.listar())
         isolados = [i for i in q.itens() if i.get("estado") == "isolado"]
@@ -726,6 +739,97 @@ class Chat:
         escolhido = self.perguntar(T("Restaurar algum arquivo? ", "Restore any file? ")).strip()
         if escolhido:
             return self.cmd_quarentena(["restaurar", escolhido.lower()])
+        return None
+
+    def _apagar_da_quarentena(self, id_item: str):
+        """Só o usuário apaga da quarentena (o arquivo vai para a Lixeira, ainda com a extensão trocada)."""
+        q = self.ctx.quarentena
+        item = q.item(id_item) if id_item else None
+        if item is None or item.get("estado") != "isolado":
+            self.escrever(T("Esse item não está na quarentena.", "That item is not in quarantine."), "amarelo")
+            return None
+        self.escrever(T("APAGAR DA QUARENTENA", "DELETE FROM QUARANTINE"), "amarelo")
+        self.escrever(T("  Arquivo: ", "  File: ") + str(item.get("origem")))
+        self.escrever(T("  Ele vai para a Lixeira do Windows, ainda com a extensão trocada (não abre com dois cliques).",
+                        "  It goes to the Windows Recycle Bin, still with the changed extension (it won't open "
+                        "with a double click)."))
+        self.escrever(T("  ⚠ O Nomad não consegue desfazer isto. Para recuperar, use a Lixeira do Windows.",
+                        "  ⚠ Nomad cannot undo this. To get it back, use the Windows Recycle Bin."), "amarelo")
+        if not self._confirmar_sim("Apagar?", "Delete?"):
+            self.escrever(T("Nada foi alterado.", "Nothing was changed."))
+            return None
+        try:
+            r = q.apagar(id_item, self.ctx.lixeira)
+        except ErroFerramenta as erro:
+            self.escrever(str(erro), "vermelho")
+            self.registro.registrar("quarentena.apagar", "erro", origem="usuario", resultado=str(erro))
+            return None
+        self.registro.registrar("quarentena.apagar", "executada", origem="usuario", aprovado_por="usuario",
+                                argumentos={"id_item": id_item}, resultado=r.texto)
+        self.escrever(r.texto, "verde")
+        return None
+
+    # ------------------------------------------------------------ /procurar --
+    _PROCURAS = {"mineradoras": ("mineradoras.verificar", {}),
+                 "ransomware": ("ransomware.verificar", {}),
+                 "processos": ("processos.listar", {"ordenar": "cpu", "limite": 15})}
+
+    def cmd_procurar(self, args):
+        """Roda uma verificação que só LÊ (as mesmas ferramentas da IA), passando pelo porteiro."""
+        tipo = (args[0].lower() if args else "")
+        if tipo not in self._PROCURAS:
+            self.escrever(T("Use /procurar mineradoras, /procurar ransomware ou /procurar processos.",
+                            "Use /procurar mineradoras, /procurar ransomware or /procurar processos."), "amarelo")
+            return None
+        acao, argumentos = self._PROCURAS[tipo]
+        ferramenta, nome = acao.split(".")
+        recusa = self._avaliar({"ferramenta": ferramenta, "acao": nome, "argumentos": dict(argumentos),
+                                "motivo": "pedido do usuário"})
+        if recusa:
+            self.escrever(T("O porteiro não permitiu: ", "The gatekeeper did not allow it: ") + recusa, "vermelho")
+            return None
+        executor = self.cerebro.executores.get(acao)
+        if executor is None:
+            self.escrever(T("Essa verificação não está disponível neste PC.",
+                            "That check is not available on this PC."), "amarelo")
+            return None
+        inicio = time.monotonic()
+        try:
+            with self.aguardar(T("procurando", "searching")):
+                saida = executor(dict(argumentos))
+            texto = saida.texto if isinstance(saida, Resultado) else str(saida)
+            situacao = "executada"
+        except ErroFerramenta as erro:
+            texto, situacao = str(erro), "erro"
+        except KeyboardInterrupt:
+            texto, situacao = T("Interrompido.", "Interrupted."), "erro"
+        except Exception as erro:  # noqa: BLE001 — uma ferramenta nunca derruba o Nomad
+            texto, situacao = T("Erro inesperado na verificação", "Unexpected error in the check") \
+                + f" ({type(erro).__name__})", "erro"
+        self.registro.registrar(acao, situacao, origem="usuario", argumentos=argumentos,
+                                tempo_real_s=round(time.monotonic() - inicio, 3), resultado=texto[:300])
+        self.escrever(texto, "vermelho" if situacao == "erro" else None)
+        return None
+
+    # --------------------------------------------------------------- /fundo --
+    def cmd_fundo(self, args):
+        """Fundo translúcido do aplicativo (Windows 11, ex.: com o Windhawk). Vale ao abrir o Nomad de novo."""
+        opcoes = {"ligado": "ligado", "ligar": "ligado", "on": "ligado",
+                  "desligado": "desligado", "desligar": "desligado", "off": "desligado"}
+        escolha = opcoes.get(args[0].lower()) if args else None
+        if escolha is None:
+            atual = aparencia.ler_preferencia(self.s.raiz) or T("não escolhido (segue o Windows)",
+                                                                  "not chosen (follows Windows)")
+            self.escrever(T(f"Fundo translúcido: {atual}. Use /fundo ligado ou /fundo desligado.",
+                            f"Translucent background: {atual}. Use /fundo ligado or /fundo desligado."))
+            return None
+        try:
+            aparencia.gravar_preferencia(self.s.raiz, escolha)
+        except OSError:
+            self.escrever(T("Não foi possível guardar a escolha.", "Could not save the choice."), "vermelho")
+            return None
+        self.escrever(T(f"Fundo translúcido: {escolha}. Vale quando o Nomad abrir de novo.",
+                        f"Translucent background: {escolha}. Takes effect when Nomad opens again."), "verde")
         return None
 
     # ------------------------------------------- /desfazer e /historico --
@@ -772,7 +876,21 @@ class Chat:
             return None
         self._desfazer([pendentes[-1]])
 
-    def cmd_historico(self, _args):
+    def cmd_historico(self, args):
+        if args and args[0] in ("desfazer", "undo", "pedido", "request") and len(args) > 1:
+            # Pela aba Histórico do aplicativo: pelo identificador (não pelo número da lista, que muda).
+            todas = self.historico_acoes.entradas()
+            if args[0] in ("desfazer", "undo"):
+                escolhidas = [e for e in todas if e.id == args[1]]
+            else:
+                escolhidas = [e for e in todas if e.grupo == args[1]]
+            escolhidas = [e for e in escolhidas if not e.desfeito]
+            if not escolhidas:
+                self.escrever(T("Não há nada para desfazer aí (já foi desfeito ou não existe).",
+                                "There is nothing to undo there (already undone or not found)."), "amarelo")
+                return None
+            self._desfazer(escolhidas)
+            return None
         entradas = self.historico_acoes.entradas()[-40:]
         if not entradas:
             self.escrever(T("Nenhuma ação que altera arquivos foi feita ainda neste PC.",

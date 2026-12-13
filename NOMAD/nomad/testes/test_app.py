@@ -4,9 +4,14 @@ Os dados do PC rodam em qualquer sistema (com valores falsos). O aplicativo de v
 precisa do CustomTkinter (vai junto em nomad/_libs, no Windows) e de uma tela: no GitHub
 Actions (Windows) ele roda; sem eles, esses testes são pulados.
 """
+import json
+import os
+import shutil
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -311,28 +316,140 @@ class TestAppDeVerdade(unittest.TestCase):
         self.assertIn("NÃO", self.a.inicio.lbl_faixa.cget("text"))
         self.assertEqual(self.a.inicio.lbl_faixa.cget("text_color"), tema.VERMELHO)
 
-    def test_pergunta_do_nomad_volta_para_a_conversa(self):
+    def test_pergunta_fora_da_conversa_abre_a_janelinha(self):
         def antes(perguntar, mostrar):
             self.p.perguntar_chat("nomad> ")
-            perguntar("Deseja continuar? [S/N] ")
+            mostrar("RESTAURAR DA QUARENTENA")
+            r = perguntar("Restaurar? [S/N] ")
+            mostrar("resposta: " + r)
         self.iniciar_chat(antes)
         self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
         self.a.mostrar("ajustes")
         self.p.responder("oi")
-        self.assertTrue(self.girar(lambda: self.a.aba_atual == "conversa"))
+        self.assertTrue(self.girar(lambda: self.a.dialogo.aberto))
+        self.assertEqual(self.a.aba_atual, "ajustes")                # não foi para a Conversa
+        self.assertIn("RESTAURAR DA QUARENTENA", self.a.dialogo.texto.get("1.0", "end"))
+        rotulos = [w.cget("text") for w in self.a.dialogo.botoes.winfo_children()]
+        self.assertIn("Sim", rotulos)
+        self.a.chat.enviar("s", eco="Sim")
+        self.assertTrue(self.girar(lambda: not self.a.dialogo.aberto))
+        self.assertTrue(self.girar(lambda: "resposta: s" in self.a.chat.texto.get("1.0", "end")))
 
-    def test_botao_de_ajuste_digita_o_comando_na_conversa(self):
+    def test_confirmacao_forte_continua_digitada(self):
+        def antes(perguntar, mostrar):
+            self.p.perguntar_chat("nomad> ")
+            perguntar('Para confirmar, digite APAGAR LOGS: ')
+        self.iniciar_chat(antes)
+        self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
+        self.p.responder("x")
+        self.assertTrue(self.girar(lambda: self.a.dialogo.aberto))
+        self.assertEqual(self.a.dialogo.botoes.winfo_children(), [])   # nenhum botão de confirmar
+        self.assertIn("digite", self.a.dialogo.lbl_dica.cget("text").lower())
+
+    def test_escolha_nos_ajustes_manda_o_comando_e_mostra_o_resultado_na_aba(self):
         self.iniciar_chat()
         self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
         self.a.mostrar("ajustes")
-        self.a._ajuste("idioma")
-        self.assertEqual(self.a.aba_atual, "conversa")
-        self.assertTrue(self.girar(lambda: "eco: /idioma en" in self.a.chat.texto.get("1.0", "end")))
+        aba = self.a.abas["ajustes"]
+        aba._escolheu("idioma", "English")
+        self.assertEqual(self.a.aba_atual, "ajustes")                # fica na aba
+        self.assertTrue(self.girar(lambda: "eco: /idioma en" in aba.texto.get("1.0", "end")))
+        self.assertTrue(self.girar(lambda: self.a.acao is None))
+        self.assertIn("[Ajustes] /idioma en", self.a.chat.texto.get("1.0", "end"))   # e a Conversa registra
 
     def test_comando_com_o_nomad_ocupado_nao_e_enviado(self):
-        self.a.comando("/status")                 # o Nomad ainda nem perguntou nada
-        self.assertEqual(self.a.aba_atual, "conversa")
-        self.assertIn("Termine", self.a.chat.lbl_aviso.cget("text"))
+        aba = self.a.abas["verificar"]
+        self.assertFalse(self.a.executar("/procurar mineradoras", aba))   # o Nomad ainda nem perguntou nada
+        self.assertIn("ocupado", aba.lbl_situacao.cget("text"))
+        self.assertIsNone(self.a.acao)
+
+    def test_quarentena_lista_os_itens_e_restaurar_manda_o_comando(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "indice.json").write_text(json.dumps([
+            {"id": "abc123def456", "origem": "C:\\Users\\u\\Downloads\\fatura.pdf.js", "arquivo": "x.nomad_q",
+             "sha256": "1f" * 32, "tamanho": 4100, "pc_id": "pc-1", "pc_nome": "PC",
+             "data": "2026-12-10T14:02:00-03:00", "estado": "isolado"},
+            {"id": "000000000000", "origem": "C:\\a.exe", "arquivo": "y.nomad_q", "sha256": "2f" * 32,
+             "tamanho": 1, "pc_id": "pc-1", "pc_nome": "PC", "data": "2026-12-09T10:00:00-03:00",
+             "estado": "restaurado"}]), encoding="utf-8")
+        self.estado.update(pasta_quarentena=str(d), pc_id="pc-1")
+        self.iniciar_chat()
+        self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
+        self.a.mostrar("quarentena")
+        aba = self.a.abas["quarentena"]
+        textos = []
+
+        def juntar(w):
+            for f in w.winfo_children():
+                try:
+                    textos.append(f.cget("text"))
+                except Exception:  # noqa: BLE001
+                    pass
+                juntar(f)
+        juntar(aba.corpo)
+        self.assertIn("fatura.pdf.js", textos)
+        self.assertNotIn("a.exe", textos)                            # o restaurado não aparece
+        self.assertIn("Restaurar", textos)
+        self.assertIn("Apagar", textos)
+        aba.pedir("/quarentena restaurar abc123def456")
+        self.assertTrue(self.girar(lambda: "eco: /quarentena restaurar abc123def456" in aba.texto.get("1.0", "end")))
+
+    def test_historico_agrupa_por_pedido(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        arq = d / "historico.jsonl"
+        linhas = [{"id": "e1", "data": "2026-12-12T19:44:00-03:00", "acao": "a", "resumo": "Encerrar 4120",
+                   "desfazer": {}, "grupo": "g1"},
+                  {"id": "e2", "data": "2026-12-12T19:45:00-03:00", "acao": "a", "resumo": "Isolar svch0st.exe",
+                   "desfazer": {}, "grupo": "g1"}]
+        arq.write_text("\n".join(json.dumps(l) for l in linhas) + "\n", encoding="utf-8")
+        self.estado["arquivo_historico"] = str(arq)
+        self.a.mostrar("historico")
+        textos = []
+
+        def juntar(w):
+            for f in w.winfo_children():
+                try:
+                    textos.append(f.cget("text"))
+                except Exception:  # noqa: BLE001
+                    pass
+                juntar(f)
+        juntar(self.a.abas["historico"].corpo)
+        self.assertIn("Desfazer o pedido inteiro", textos)
+        botoes = []
+
+        def achar(w):
+            for f in w.winfo_children():
+                if isinstance(f, self.ctk.CTkButton) and f.cget("text") == "Desfazer":
+                    botoes.append(f)
+                achar(f)
+        achar(self.a.abas["historico"].corpo)
+        self.assertEqual(len(botoes), 2)
+        self.assertIn("Isolar svch0st.exe", textos)
+
+    def test_trocar_o_fundo_oferece_reiniciar(self):
+        self.iniciar_chat()
+        self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
+        self.a.mostrar("ajustes")
+        chamado = []
+        self.a.pedir_reinicio = lambda: chamado.append(1)
+        self.a.abas["ajustes"]._escolheu("fundo", "Ligado")          # aqui a janela não está translúcida
+        self.assertTrue(self.girar(lambda: chamado == [1]))
+        chamado.clear()
+        self.a.abas["ajustes"]._escolheu("fundo", "Desligado")       # igual ao que já vale: não pede
+        self.assertTrue(self.girar(lambda: self.a.acao is None))
+        self.girar(segundos=0.3)
+        self.assertEqual(chamado, [])
+
+    def test_aviso_de_reinicio_tem_os_dois_botoes(self):
+        from nomad.app import AvisoReinicio
+        aviso = AvisoReinicio(self.a)
+        aviso.abrir()
+        self.assertEqual(aviso.btn_agora.cget("text"), "Reiniciar agora")
+        self.assertEqual(aviso.btn_depois.cget("text"), "Deixar para depois")
+        aviso.btn_depois.invoke()
+        self.assertFalse(aviso.quadro.winfo_exists())
 
     def test_idioma_troca_os_textos(self):
         self.estado["idioma"] = "en"
@@ -342,3 +459,181 @@ class TestAppDeVerdade(unittest.TestCase):
         self.assertEqual(self.a.nav["inicio"].cget("text").strip(), "Home")
         self.assertEqual(self.a.aba_atual, "ajustes")
         self.assertTrue(self.a.paginas["ajustes"].winfo_exists())
+        self.assertIs(self.a.paginas["ajustes"], self.a.abas["ajustes"].quadro)
+
+
+# ------------------------------------------- comandos usados pelas abas (8.0) --
+from nomad.testes import test_etapa6 as t6                     # noqa: E402
+
+
+class TestComandosDasAbas(t6.Pasta):
+    """Os comandos que as abas Quarentena, Histórico, Verificar e Ajustes mandam ao núcleo."""
+
+    def setUp(self):
+        t6.Pasta.setUp(self)
+        from nomad import compatibilidade, integridade, versoes
+        from nomad.identificacao import identificar_pc
+        from nomad.sessao import Sessao
+        self.raiz = self.d / "NOMAD"
+        (self.raiz / "nomad").mkdir(parents=True)
+        shutil.copy2(Path(t6.__file__).resolve().parents[1] / "modelos.json", self.raiz / "nomad" / "modelos.json")
+        manifesto = integridade.gerar_manifesto(self.raiz)
+        integridade.salvar_manifesto(self.raiz, manifesto)
+        pc = identificar_pc(self.raiz / "pcs", base_id=t6.GUID)
+        compat = compatibilidade.compatibilidade_de_dict({"windows": {"compativel": True}, "ram": {"total_gb": 16.0},
+                                                          "cpu": {"avx": True, "avx2": True}})
+        config = versoes.carregar_config(self.raiz)
+        self.sessao = Sessao(self.raiz, manifesto, integridade.verificar(self.raiz, manifesto), pc, "indisponível",
+                             [], compat, config, versoes.escolher(self.raiz, compat.hardware, config), {}, False)
+        self.sessao.definir_edicao("p")
+        self.sessao.porteiro = t6.PorteiroQuePermite()
+        self.addCleanup(idioma.definir, "pt")
+
+    def chat(self, *entradas, executores=None):
+        from nomad.ferramentas.lixeira import LixeiraPasta
+        from nomad.main import Chat
+        from nomad.testes.test_banner_chat import MotorParado
+        fila, saida = list(entradas), []
+
+        def perguntar(_p):
+            if not fila:
+                raise EOFError
+            return fila.pop(0)
+        c = Chat(self.sessao, perguntar, saida.append, limpar_tela=False, fabrica_motor=MotorParado)
+        c.ctx.lixeira = LixeiraPasta(self.d / "_lixeira_chat")       # nunca a Lixeira de verdade
+        if executores is not None:
+            c.cerebro.executores = executores
+        self.ultimo = c
+        c.executar()
+        return "\n".join(saida)
+
+    def isolar(self, nome="v.exe"):
+        from nomad.ferramentas import contexto_padrao
+        ctx = contexto_padrao(self.raiz, self.sessao.pc.pasta, self.sessao.pc.id, self.sessao.pc.nome)
+        Path(self.c(nome)).write_bytes(b"MZ")
+        ctx.quarentena.isolar([self.c(nome)])
+        return ctx.quarentena, ctx.quarentena.itens()[-1]["id"]
+
+    def test_apagar_da_quarentena_vai_para_a_lixeira(self):
+        q, id_ = self.isolar()
+        texto = self.chat(f"/quarentena apagar {id_}", "não", f"/quarentena apagar {id_}", "sim", "/sair")
+        self.assertIn("Nada foi alterado", texto)
+        self.assertIn("O Nomad não consegue desfazer isto", texto)
+        self.assertIn("Apagado da quarentena", texto)
+        self.assertEqual(q.item(id_)["estado"], "apagado")
+        na_lixeira = json.loads((self.d / "_lixeira_chat" / "indice.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(na_lixeira), 1)
+        self.assertTrue(na_lixeira[0]["original"].endswith(".nomad_q"))   # foi com a extensão trocada
+        self.assertFalse(Path(self.c("v.exe")).exists())              # não voltou para o lugar de origem
+        from nomad.registro import Registro
+        self.assertEqual(Registro(self.sessao.pc.pasta / "logs").ler()[-1]["acao"], "quarentena.apagar")
+
+    def test_apagar_item_que_nao_existe(self):
+        texto = self.chat("/quarentena apagar naoexiste", "/sair")
+        self.assertIn("Esse item não está na quarentena", texto)
+
+    def test_desfazer_pelo_identificador_e_pelo_pedido(self):
+        from nomad.ferramentas import contexto_padrao, criar_executores
+        from nomad.historico import Historico
+        ctx = contexto_padrao(self.raiz, self.sessao.pc.pasta, self.sessao.pc.id, self.sessao.pc.nome)
+        ex = criar_executores(ctx)
+        h = Historico(self.sessao.pc.pasta / "historico.jsonl")
+        os.mkdir(self.c("docs"))
+        r1 = ex["arquivos.criar_arquivo"]({"caminho": self.c("docs", "a.txt"), "conteudo": "a"})
+        h.registrar("arquivos.criar_arquivo", "Criar a.txt", r1.desfazer, "g1")
+        r2 = ex["arquivos.criar_arquivo"]({"caminho": self.c("docs", "b.txt"), "conteudo": "b"})
+        id_b = h.registrar("arquivos.criar_arquivo", "Criar b.txt", r2.desfazer, "g1")
+        texto = self.chat(f"/historico desfazer {id_b}", "sim", "/sair")
+        self.assertFalse(Path(self.c("docs", "b.txt")).exists())
+        self.assertTrue(Path(self.c("docs", "a.txt")).exists())      # só aquela ação
+        texto = self.chat("/historico pedido g1", "sim", "/historico pedido g1", "/sair")
+        self.assertFalse(Path(self.c("docs", "a.txt")).exists())
+        self.assertIn("Não há nada para desfazer aí", texto)
+
+    def test_procurar_passa_pelo_porteiro_e_registra(self):
+        chamadas = []
+        executores = {"mineradoras.verificar": lambda a: chamadas.append(a) or "Nenhuma mineradora encontrada."}
+        texto = self.chat("/procurar mineradoras", "/procurar ransomware", "/procurar nada", "/sair",
+                          executores=executores)
+        self.assertIn("Nenhuma mineradora encontrada.", texto)
+        self.assertEqual(chamadas, [{}])
+        self.assertEqual(self.sessao.porteiro.avaliados[0]["ferramenta"], "mineradoras")
+        self.assertIn("não está disponível", texto)                  # ransomware sem executor neste teste
+        self.assertIn("Use /procurar mineradoras", texto)
+        from nomad.registro import Registro
+        acoes = [l["acao"] for l in Registro(self.sessao.pc.pasta / "logs").ler()]
+        self.assertIn("mineradoras.verificar", acoes)
+
+    def test_procurar_recusado_pelo_porteiro(self):
+        from types import SimpleNamespace
+        from nomad.catalogo import Nivel
+
+        class Recusa:
+            def avaliar(self, _p):
+                return SimpleNamespace(valida=True, nivel=Nivel.BLOQUEADO, motivos=("teste",))
+        self.sessao.porteiro = Recusa()
+        chamadas = []
+        texto = self.chat("/procurar processos", "/sair",
+                          executores={"processos.listar": lambda a: chamadas.append(a) or "x"})
+        self.assertIn("O porteiro não permitiu", texto)
+        self.assertEqual(chamadas, [])
+
+    def test_fundo_guarda_a_escolha(self):
+        from nomad import aparencia
+        self.assertIsNone(aparencia.ler_preferencia(self.raiz))
+        texto = self.chat("/fundo", "/fundo ligado", "/fundo", "/fundo automatico", "/sair")
+        self.assertIn("não escolhido (segue o Windows)", texto)
+        self.assertEqual(texto.count("Use /fundo ligado ou /fundo desligado"), 3)   # "automatico" não existe mais
+        self.assertEqual(aparencia.ler_preferencia(self.raiz), "ligado")
+        self.assertIn("Vale quando o Nomad abrir de novo", texto)
+        self.assertIn("Fundo translúcido: ligado.", texto)
+
+
+class TestAparencia(unittest.TestCase):
+    def test_decidir(self):
+        from nomad import aparencia
+        self.assertTrue(aparencia.decidir(None, True))             # sem escolha: segue o Windows
+        self.assertFalse(aparencia.decidir(None, False))
+        self.assertTrue(aparencia.decidir("ligado", False))
+        self.assertFalse(aparencia.decidir("desligado", True))
+
+    def test_preferencia_invalida_vira_automatico(self):
+        import tempfile
+        from pathlib import Path
+        from nomad import aparencia
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "config").mkdir()
+            (Path(d) / "config" / "aplicativo.json").write_text('{"fundo": "rosa"}', encoding="utf-8")
+            self.assertIsNone(aparencia.ler_preferencia(Path(d)))
+            (Path(d) / "config" / "aplicativo.json").write_text('{"fundo": "automatico"}', encoding="utf-8")
+            self.assertIsNone(aparencia.ler_preferencia(Path(d)))       # escolha antiga da 8.0 de teste
+            with self.assertRaises(ValueError):
+                aparencia.gravar_preferencia(Path(d), "automatico")
+
+    def test_fora_do_windows_nao_mexe_em_nada(self):
+        from nomad import aparencia
+        if os.name == "nt":
+            self.skipTest("só fora do Windows")
+        self.assertIsNone(aparencia.vidro_atual(123))
+        self.assertFalse(aparencia.ligar_vidro(123))
+        self.assertFalse(aparencia.desligar_vidro(123))
+
+
+class TestReabrir(unittest.TestCase):
+    def test_reabre_pelo_inicio_py_sem_terminal(self):
+        from nomad import app
+        visto = {}
+        self.assertTrue(app.reabrir(lambda cmd, **kw: visto.update(cmd=cmd, **kw)))
+        self.assertEqual(visto["cmd"][1:5], ["-I", "-B", "-X", "utf8"])
+        self.assertTrue(visto["cmd"][5].endswith(os.path.join("nomad", "inicio.py")))
+        self.assertEqual(visto["cmd"][-1], "--janela")
+        self.assertNotIn("shell", visto)
+        if os.name == "nt":
+            self.assertTrue(visto["creationflags"] & 0x00000008)       # sem janela de terminal
+
+    def test_falha_ao_abrir_nao_derruba(self):
+        from nomad import app
+
+        def falha(*a, **k):
+            raise OSError("negado")
+        self.assertFalse(app.reabrir(falha))
