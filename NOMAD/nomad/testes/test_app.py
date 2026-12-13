@@ -428,6 +428,29 @@ class TestAppDeVerdade(unittest.TestCase):
         self.assertEqual(len(botoes), 2)
         self.assertIn("Isolar svch0st.exe", textos)
 
+    def test_trocar_o_fundo_oferece_reiniciar(self):
+        self.iniciar_chat()
+        self.assertTrue(self.girar(lambda: self.a.aba_atual == "inicio"))
+        self.a.mostrar("ajustes")
+        chamado = []
+        self.a.pedir_reinicio = lambda: chamado.append(1)
+        self.a.abas["ajustes"]._escolheu("fundo", "Ligado")          # aqui a janela não está translúcida
+        self.assertTrue(self.girar(lambda: chamado == [1]))
+        chamado.clear()
+        self.a.abas["ajustes"]._escolheu("fundo", "Desligado")       # igual ao que já vale: não pede
+        self.assertTrue(self.girar(lambda: self.a.acao is None))
+        self.girar(segundos=0.3)
+        self.assertEqual(chamado, [])
+
+    def test_aviso_de_reinicio_tem_os_dois_botoes(self):
+        from nomad.app import AvisoReinicio
+        aviso = AvisoReinicio(self.a)
+        aviso.abrir()
+        self.assertEqual(aviso.btn_agora.cget("text"), "Reiniciar agora")
+        self.assertEqual(aviso.btn_depois.cget("text"), "Deixar para depois")
+        aviso.btn_depois.invoke()
+        self.assertFalse(aviso.quadro.winfo_exists())
+
     def test_idioma_troca_os_textos(self):
         self.estado["idioma"] = "en"
         idioma.definir("en")
@@ -594,3 +617,23 @@ class TestAparencia(unittest.TestCase):
         self.assertIsNone(aparencia.vidro_atual(123))
         self.assertFalse(aparencia.ligar_vidro(123))
         self.assertFalse(aparencia.desligar_vidro(123))
+
+
+class TestReabrir(unittest.TestCase):
+    def test_reabre_pelo_inicio_py_sem_terminal(self):
+        from nomad import app
+        visto = {}
+        self.assertTrue(app.reabrir(lambda cmd, **kw: visto.update(cmd=cmd, **kw)))
+        self.assertEqual(visto["cmd"][1:5], ["-I", "-B", "-X", "utf8"])
+        self.assertTrue(visto["cmd"][5].endswith(os.path.join("nomad", "inicio.py")))
+        self.assertEqual(visto["cmd"][-1], "--janela")
+        self.assertNotIn("shell", visto)
+        if os.name == "nt":
+            self.assertTrue(visto["creationflags"] & 0x00000008)       # sem janela de terminal
+
+    def test_falha_ao_abrir_nao_derruba(self):
+        from nomad import app
+
+        def falha(*a, **k):
+            raise OSError("negado")
+        self.assertFalse(app.reabrir(falha))

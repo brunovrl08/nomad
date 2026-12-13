@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
+import sys
 import threading
 from collections import deque
 from datetime import datetime
@@ -43,6 +45,7 @@ INTERVALO_TELA_MS = 400           # a tela confere o estado do Nomad
 ABAS = ("inicio", "conversa", "verificar", "quarentena", "historico", "ajustes")
 LINHAS_DE_CONTEXTO = 14           # o que aparece na janelinha de confirmação, acima da pergunta
 _ID_SEGURO = re.compile(r"^[\w\-]{1,64}$")
+_reiniciar_depois_de_fechar = False   # "Reiniciar agora" (Ajustes): abre o Nomad de novo quando este fechar
 
 
 def abrir(fluxo: Callable, ctk=None) -> int | None:
@@ -54,7 +57,31 @@ def abrir(fluxo: Callable, ctk=None) -> int | None:
         raiz = ctk.CTk()
     except Exception:  # noqa: BLE001 — sem CustomTkinter ou sem tela
         return None
-    return _janela.rodar(raiz, lambda p: App(raiz, p, ctk), fluxo)
+    codigo = _janela.rodar(raiz, lambda p: App(raiz, p, ctk), fluxo)
+    if _reiniciar_depois_de_fechar:
+        reabrir()
+    return codigo
+
+
+def reabrir(executar=subprocess.Popen) -> bool:
+    """Abre o Nomad de novo (o mesmo inicio.py, que confere a integridade antes), sem janela de terminal.
+
+    Só é chamado depois que este Nomad fechou de vez (e o motor da IA junto), para as duas
+    cópias não disputarem o motor.
+    """
+    python = Path(sys.executable)
+    sem_console = python.with_name("pythonw.exe")
+    if os.name == "nt" and sem_console.is_file():
+        python = sem_console
+    comando = [str(python), "-I", "-B", "-X", "utf8", str(RAIZ_NOMAD / "nomad" / "inicio.py"), "--janela"]
+    opcoes = {"cwd": str(RAIZ_NOMAD), "close_fds": True}
+    if os.name == "nt":
+        opcoes["creationflags"] = 0x00000008 | 0x00000200      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        executar(comando, **opcoes)
+        return True
+    except OSError:
+        return False
 
 
 def _fonte(ctk, tamanho: int, negrito: bool = False, mono: bool = False):
@@ -258,6 +285,17 @@ class App:
         self.chat.ao_fechar()                     # pergunta antes se houver uma tarefa rodando
         if self.chat._fechando:
             self._parar_coleta.set()
+
+    def reiniciar_agora(self) -> None:
+        """Fecha este Nomad e abre de novo (para valer o fundo translúcido)."""
+        global _reiniciar_depois_de_fechar
+        _reiniciar_depois_de_fechar = True
+        self.ao_fechar()
+        if not self.chat._fechando:               # o usuário desistiu de fechar (tarefa rodando)
+            _reiniciar_depois_de_fechar = False
+
+    def pedir_reinicio(self) -> None:
+        AvisoReinicio(self).abrir()
 
     # ------------------------------------------- o que o núcleo escreve --
     def _evento(self, ev: tuple) -> None:
@@ -724,9 +762,18 @@ class PaginaAjustes(Pagina):
 
     def _escolheu(self, chave: str, rotulo: str) -> None:
         seg, opcoes = self.seletores[chave]
-        comando = next((o[1] for o in opcoes if o[0] == rotulo), None)
-        if comando is None or not self.app.executar(comando, self):
+        opcao = next((o for o in opcoes if o[0] == rotulo), None)
+        if opcao is None or not self.app.executar(opcao[1], self):
             self.no_ciclo(forcar=True)             # volta a mostrar a escolha que vale
+            return
+        # o fundo só muda quando o Nomad abre: se a escolha é diferente do que está valendo, oferece reiniciar
+        self._fundo_pedido = opcao[2] if chave == "fundo" else None
+
+    def terminar(self) -> None:
+        super().terminar()
+        pedido, self._fundo_pedido = getattr(self, "_fundo_pedido", None), None
+        if pedido is not None and (pedido == "ligado") != self.app.translucido:
+            self.app.pedir_reinicio()
 
     def no_ciclo(self, forcar: bool = False) -> None:
         if self.trabalhando and not forcar:
@@ -853,6 +900,41 @@ class Dialogo:
         if self.aberto:
             self.quadro.place_forget()
             self.aberto = False
+
+
+class AvisoReinicio:
+    """Aviso por cima da aba: a mudança só vale ao abrir de novo. Reiniciar agora ou deixar para depois."""
+
+    def __init__(self, app: App) -> None:
+        ctk = app.ctk
+        self.app = app
+        self.quadro = ctk.CTkFrame(app.conteudo, fg_color=tema.CARTAO, corner_radius=18, border_width=2,
+                                   border_color=tema.AZUL)
+        ctk.CTkLabel(self.quadro, text=T("Reinicie para aplicar", "Restart to apply"), font=app.f["medio"],
+                     text_color=tema.AZUL_CLARO, anchor="w").pack(fill="x", padx=22, pady=(18, 6))
+        ctk.CTkLabel(self.quadro, text=T("O fundo translúcido só muda quando o Nomad abre de novo. Reiniciar fecha "
+                                         "e abre o Nomad (a IA carrega outra vez).",
+                                         "The translucent background only changes when Nomad opens again. Restarting "
+                                         "closes and reopens Nomad (the AI loads again)."),
+                     font=app.f["normal"], text_color=tema.TEXTO, anchor="w", justify="left", wraplength=520).pack(
+            fill="x", padx=22)
+        linha = ctk.CTkFrame(self.quadro, fg_color="transparent")
+        linha.pack(fill="x", padx=22, pady=(16, 18))
+        self.btn_agora = app.botao(linha, T("Reiniciar agora", "Restart now"), self._agora, principal=True)
+        self.btn_agora.pack(side="left")
+        self.btn_depois = app.botao(linha, T("Deixar para depois", "Later"), self.fechar)
+        self.btn_depois.pack(side="left", padx=(10, 0))
+
+    def abrir(self) -> None:
+        self.quadro.place(relx=0.5, rely=0.5, anchor="center")
+        self.quadro.lift()
+
+    def fechar(self) -> None:
+        self.quadro.destroy()
+
+    def _agora(self) -> None:
+        self.fechar()
+        self.app.reiniciar_agora()
 
 
 # ================================================================= Início --
