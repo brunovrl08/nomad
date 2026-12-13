@@ -557,8 +557,10 @@ class TestComandosDasAbas(t6.Pasta):
 
     def test_fundo_guarda_a_escolha(self):
         from nomad import aparencia
-        self.assertEqual(aparencia.ler_preferencia(self.raiz), "automatico")
-        texto = self.chat("/fundo ligado", "/fundo", "/fundo qualquer", "/sair")
+        self.assertIsNone(aparencia.ler_preferencia(self.raiz))
+        texto = self.chat("/fundo", "/fundo ligado", "/fundo", "/fundo automatico", "/sair")
+        self.assertIn("não escolhido (segue o Windows)", texto)
+        self.assertEqual(texto.count("Use /fundo ligado ou /fundo desligado"), 3)   # "automatico" não existe mais
         self.assertEqual(aparencia.ler_preferencia(self.raiz), "ligado")
         self.assertIn("Vale quando o Nomad abrir de novo", texto)
         self.assertIn("Fundo translúcido: ligado.", texto)
@@ -567,8 +569,8 @@ class TestComandosDasAbas(t6.Pasta):
 class TestAparencia(unittest.TestCase):
     def test_decidir(self):
         from nomad import aparencia
-        self.assertTrue(aparencia.decidir("automatico", True))
-        self.assertFalse(aparencia.decidir("automatico", False))
+        self.assertTrue(aparencia.decidir(None, True))             # sem escolha: segue o Windows
+        self.assertFalse(aparencia.decidir(None, False))
         self.assertTrue(aparencia.decidir("ligado", False))
         self.assertFalse(aparencia.decidir("desligado", True))
 
@@ -579,9 +581,11 @@ class TestAparencia(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "config").mkdir()
             (Path(d) / "config" / "aplicativo.json").write_text('{"fundo": "rosa"}', encoding="utf-8")
-            self.assertEqual(aparencia.ler_preferencia(Path(d)), "automatico")
+            self.assertIsNone(aparencia.ler_preferencia(Path(d)))
+            (Path(d) / "config" / "aplicativo.json").write_text('{"fundo": "automatico"}', encoding="utf-8")
+            self.assertIsNone(aparencia.ler_preferencia(Path(d)))       # escolha antiga da 8.0 de teste
             with self.assertRaises(ValueError):
-                aparencia.gravar_preferencia(Path(d), "rosa")
+                aparencia.gravar_preferencia(Path(d), "automatico")
 
     def test_fora_do_windows_nao_mexe_em_nada(self):
         from nomad import aparencia

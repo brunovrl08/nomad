@@ -686,8 +686,7 @@ class PaginaAjustes(Pagina):
         self._linha_escolha("fundo", T("Fundo translúcido", "Translucent background"),
                             T("Windows 11 (ex.: com o Windhawk). Vale quando o Nomad abrir de novo.",
                               "Windows 11 (e.g. with Windhawk). Takes effect when Nomad opens again."),
-                            ((T("Automático", "Automatic"), "/fundo automatico", "automatico"),
-                             (T("Ligado", "On"), "/fundo ligado", "ligado"),
+                            ((T("Ligado", "On"), "/fundo ligado", "ligado"),
                              (T("Desligado", "Off"), "/fundo desligado", "desligado")))
 
         _secao(app, corpo, T("MANUTENÇÃO", "MAINTENANCE"))
@@ -733,7 +732,9 @@ class PaginaAjustes(Pagina):
         if self.trabalhando and not forcar:
             return
         e = self.app.p.estado()
-        atuais = {"idioma": e.get("idioma"), "modo": e.get("modo"), "som": e.get("som"), "fundo": e.get("fundo")}
+        # sem escolha guardada, mostra o que está valendo agora nesta janela
+        fundo = e.get("fundo") or ("ligado" if self.app.translucido else "desligado")
+        atuais = {"idioma": e.get("idioma"), "modo": e.get("modo"), "som": e.get("som"), "fundo": fundo}
         for chave, (seg, opcoes) in self.seletores.items():
             rotulo = next((o[0] for o in opcoes if o[2] == atuais.get(chave)), None)
             if rotulo is not None and seg.get() != rotulo:

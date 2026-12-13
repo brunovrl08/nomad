@@ -87,7 +87,7 @@ COMANDOS: tuple[Comando, ...] = (
             "looks for crypto miners, ransomware signs or heavy processes",
             uso="/procurar mineradoras|ransomware|processos"),
     Comando("/fundo", "fundo translúcido do aplicativo (Windows 11)", "translucent app background (Windows 11)",
-            uso="/fundo automatico|ligado|desligado"),
+            uso="/fundo ligado|desligado"),
     Comando("/simular", "liga ou desliga o modo simulação (mostra sem executar)",
             "turns simulation mode on or off (shows without running)"),
     Comando("/desfazer", "desfaz a última ação", "undoes the last action"),
@@ -814,13 +814,14 @@ class Chat:
     # --------------------------------------------------------------- /fundo --
     def cmd_fundo(self, args):
         """Fundo translúcido do aplicativo (Windows 11, ex.: com o Windhawk). Vale ao abrir o Nomad de novo."""
-        opcoes = {"automatico": "automatico", "auto": "automatico", "ligado": "ligado", "ligar": "ligado",
-                  "on": "ligado", "desligado": "desligado", "desligar": "desligado", "off": "desligado"}
+        opcoes = {"ligado": "ligado", "ligar": "ligado", "on": "ligado",
+                  "desligado": "desligado", "desligar": "desligado", "off": "desligado"}
         escolha = opcoes.get(args[0].lower()) if args else None
         if escolha is None:
-            atual = aparencia.ler_preferencia(self.s.raiz)
-            self.escrever(T(f"Fundo translúcido: {atual}. Use /fundo automatico, ligado ou desligado.",
-                            f"Translucent background: {atual}. Use /fundo automatico, ligado or desligado."))
+            atual = aparencia.ler_preferencia(self.s.raiz) or T("não escolhido (segue o Windows)",
+                                                                  "not chosen (follows Windows)")
+            self.escrever(T(f"Fundo translúcido: {atual}. Use /fundo ligado ou /fundo desligado.",
+                            f"Translucent background: {atual}. Use /fundo ligado or /fundo desligado."))
             return None
         try:
             aparencia.gravar_preferencia(self.s.raiz, escolha)

@@ -8,7 +8,7 @@ Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a
 - **Início com os dados do PC:** processador, placa de vídeo, memória RAM, disco, sistema, tempo ligado, rede, processos e quarentena, atualizados a cada 2 segundos. Só leitura, sem administrador e sem internet.
 - **Conversa como segunda aba**, com tudo o que a janela de chat tinha.
 - **Abas que funcionam sozinhas:** Verificar (mineradoras, ransomware, processos pesados), Quarentena (Restaurar e Apagar), Histórico (Desfazer uma ação ou o pedido inteiro) e Ajustes (edição, idioma, explicação, sons, fundo translúcido e manutenção). O resultado aparece na aba; confirmações aparecem numa janelinha por cima dela (as fortes continuam digitadas).
-- Comandos novos: `/procurar mineradoras|ransomware|processos`, `/quarentena apagar <id>` (vai para a Lixeira, só pelo usuário), `/historico desfazer <id>` e `/historico pedido <id>`, `/fundo automatico|ligado|desligado`.
+- Comandos novos: `/procurar mineradoras|ransomware|processos`, `/quarentena apagar <id>` (vai para a Lixeira, só pelo usuário), `/historico desfazer <id>` e `/historico pedido <id>`, `/fundo ligado|desligado`.
 - **Fundo translúcido do Windows 11** (ex.: Windhawk): o aplicativo percebe o vidro e se ajusta (cantos desenhados de outro jeito, fundo de vidro, cartões sólidos).
 - **Logo nova** ("Porteiro N") e cores do aplicativo tiradas dela. A edição Nomad passa de ciano para azul.
 - O CustomTkinter, o darkdetect e o packaging vão junto em `nomad/_libs` (conferidos com os hashes do PyPI e cobertos pelo manifesto).

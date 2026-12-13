@@ -7,7 +7,7 @@ CustomTkinter de desenhar cantos arredondados (letras de uma fonte especial)
 fica com "dentes" escuros por cima desse fundo. Por isso:
 
 - o aplicativo olha se a janela dele ganhou esse fundo (DWMWA_SYSTEMBACKDROP_TYPE);
-- se ganhou (ou se o usuário escolheu "ligado"), desenha os cantos com círculos
+- se ganhou (ou se o usuário escolheu "ligado"; sem escolha, segue o Windows), desenha os cantos com círculos
   e deixa o fundo da janela preto puro, que o Windows mostra como vidro; os
   cartões continuam sólidos, para o texto ficar legível;
 - com "desligado", o Nomad pede ao Windows para tirar o vidro da janela dele.
@@ -21,7 +21,7 @@ import json
 import os
 from pathlib import Path
 
-OPCOES = ("automatico", "ligado", "desligado")
+OPCOES = ("ligado", "desligado")
 ARQUIVO = "aplicativo.json"
 
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
@@ -30,13 +30,14 @@ SEM_VIDRO, MICA, ACRYLIC = 1, 2, 3
 
 
 # ----------------------------------------------------------- preferência --
-def ler_preferencia(raiz: Path) -> str:
+def ler_preferencia(raiz: Path) -> str | None:
+    """"ligado", "desligado" ou None (ainda não escolhido: segue o que o Windows fizer na janela)."""
     try:
         dados = json.loads((Path(raiz) / "config" / ARQUIVO).read_text(encoding="utf-8"))
         valor = dados.get("fundo") if isinstance(dados, dict) else None
     except (OSError, ValueError):
         valor = None
-    return valor if valor in OPCOES else "automatico"
+    return valor if valor in OPCOES else None
 
 
 def gravar_preferencia(raiz: Path, valor: str) -> None:
@@ -59,13 +60,13 @@ def gravar_preferencia(raiz: Path, valor: str) -> None:
     os.replace(tmp, arquivo)
 
 
-def decidir(preferencia: str, vidro_detectado: bool) -> bool:
+def decidir(preferencia: str | None, vidro_detectado: bool) -> bool:
     """True = desenhar o aplicativo no modo translúcido."""
     if preferencia == "ligado":
         return True
     if preferencia == "desligado":
         return False
-    return vidro_detectado
+    return vidro_detectado                 # sem escolha: translúcido só se o Windows já pôs o vidro
 
 
 # --------------------------------------------------------------- Windows --
