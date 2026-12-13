@@ -197,7 +197,7 @@ _ACOES: list[AcaoSpec] = [
              {"caminhos": _c(TipoArg.LISTA_CAMINHOS, "o que apagar", papel=Efeito.REMOVER)}),
 
     # --- quarentena -------------------------------------------------------
-    AcaoSpec("quarentena.isolar", Efeito.REMOVER, "Move arquivos suspeitos para a quarentena do Nomad.",
+    AcaoSpec("quarentena.isolar", Efeito.REMOVER, "Move arquivos ou pastas suspeitos para a quarentena do Nomad.",
              "Colocar em quarentena: {caminhos}",
              {"caminhos": _c(TipoArg.LISTA_CAMINHOS, "arquivos suspeitos", papel=Efeito.REMOVER)}),
     AcaoSpec("quarentena.listar", Efeito.LER, "Lista o que está na quarentena.", "Listar a quarentena"),

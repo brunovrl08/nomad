@@ -38,7 +38,7 @@ from .normalizacao import (
 )
 from .regras import ErroRegras, Regras
 from .sistema import VOLUME_REDE, Localizacao, Resolucao, SistemaArquivos, SistemaProcessos
-from .zonas import Zona, classificar_localizacao, nivel_da_matriz
+from .zonas import MOTIVO_RAIZ_DO_SISTEMA, Zona, classificar_localizacao, nivel_da_matriz
 
 TAMANHO_MAXIMO_PROPOSTA = 2_000_000     # comporta conteúdo de arquivo de até 1 MB
 PROFUNDIDADE_MAXIMA = 5
@@ -176,6 +176,29 @@ class _Valores(dict):
 
     def __missing__(self, chave: str) -> str:
         return ""
+
+
+# Destino de cada ação que cria ou move coisas (o que o modelo poderia usar para "fazer uma quarentena").
+_DESTINOS = {"arquivos.mover": "destino", "arquivos.criar_pasta": "caminho", "arquivos.criar_arquivo": "caminho",
+             "arquivos.renomear": "novo_nome"}
+
+
+def _quarentena_improvisada(acao: str, valores: dict, alvos: list) -> list[tuple[Nivel, str]]:
+    """Bloqueia mover/criar/renomear para uma pasta "quarentena" que não é a do Nomad.
+
+    Mover para uma pasta qualquer não isola nada (os arquivos continuam abrindo e ficam fora do
+    índice); o caminho certo é quarentena.isolar, que aceita arquivos e pastas.
+    """
+    chave = _DESTINOS.get(acao)
+    destino = valores.get(chave) if chave else None
+    if not isinstance(destino, CaminhoTextual):
+        return []
+    if not any(c.casefold().startswith(("quarentena", "quarantine")) for c in destino.componentes):
+        return []
+    if any(a.argumento == chave and Zona.NOMAD.value in a.zonas for a in alvos):
+        return []                                       # a do Nomad já é protegida pelas zonas
+    return [(Nivel.BLOQUEADO, "isso não coloca nada em quarentena (os arquivos continuariam abrindo); "
+                              "para isolar, use quarentena.isolar, que aceita arquivos e pastas")]
 
 
 def _unicos(itens) -> tuple:
@@ -382,6 +405,7 @@ class Porteiro:
                 pares.append((nivel_acao, f"esta ação {DESCRICAO_EFEITO[spec.efeito]}"))
         for alvo in alvos:
             pares.extend((alvo.nivel, f"{alvo.exibicao}: {m}") for m in alvo.motivos)
+        pares.extend(_quarentena_improvisada(spec.nome, valores, alvos))
 
         qtd = sum(a.itens for a in alvos if a.papel != Efeito.LER)
         completa = all(a.contagem_completa for a in alvos)
@@ -590,7 +614,7 @@ class Porteiro:
 
         zonas_valores = _unicos(z.value for z, _ in zonas)
         requer_admin = efetivo != Efeito.LER and any(
-            z in (Zona.PROGRAMAS, Zona.OUTRO_USUARIO) for z, _ in zonas)
+            z in (Zona.PROGRAMAS, Zona.OUTRO_USUARIO) and m != MOTIVO_RAIZ_DO_SISTEMA for z, m in zonas)
         impressao = ("caminho", nome, tuple(l.chave() for l in locs), res.identidade, res.existe,
                      res.eh_link, ct.fluxo)
         return AlvoAvaliado(nome, "caminho", exibicao, efetivo, nivel, zonas_valores, _unicos(motivos),

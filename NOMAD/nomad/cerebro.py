@@ -539,6 +539,7 @@ _ITALICO = re.compile(r"(?<![\*\w])[\*_](?![\s\*_])([^\*_\n]+?)(?<!\s)[\*_](?![\
 _CODIGO = re.compile(r"`([^`\n]+)`")
 _TITULO = re.compile(r"^\s{0,3}#{1,4}\s+(.*)$")
 _COR = re.compile(r"\[(vermelho|amarelo|verde|ciano|cinza)\](.+?)\[/\1\]")
+_ETIQUETA_SOLTA = re.compile(r"\[/?(vermelho|amarelo|verde|ciano|cinza)\]")
 _TABELA_SEPARADOR = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-⛿✀-➿⬀-⯿️‍⃣]")
 
@@ -590,5 +591,6 @@ def formatar(texto: str) -> str:
             linha = _CODIGO.sub(lambda x: terminal.cor(x.group(1), "ciano"), linha)
         else:
             linha = _CODIGO.sub(r"\1", _ITALICO.sub(r"\1", _NEGRITO.sub(r"\1", _COR.sub(r"\2", linha))))
+        linha = _ETIQUETA_SOLTA.sub("", linha)       # etiqueta de cor aberta e não fechada (ou fechada sem abrir)
         linhas.append(linha)
     return "\n".join(linhas)

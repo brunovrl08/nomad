@@ -696,12 +696,12 @@ class Chat:
             if len(args) < 2:
                 self.escrever(T("Uso: /quarentena restaurar <id>", "Usage: /quarentena restaurar <id>"), "amarelo")
                 return None
-            item = q.item(args[1])
-            if item is None or item.get("estado") != "isolado":
+            descricao = self._descrever_na_quarentena(args[1])
+            if descricao is None:
                 self.escrever(T("Esse item não está na quarentena.", "That item is not in quarantine."), "amarelo")
                 return None
             self.escrever(T("RESTAURAR DA QUARENTENA", "RESTORE FROM QUARANTINE"), "amarelo")
-            self.escrever(T("  Arquivo: ", "  File: ") + str(item.get("origem")))
+            self.escrever(descricao)
             self.escrever(T("  Ele foi isolado porque era suspeito. Restaure só se tiver certeza de que é seguro.",
                             "  It was isolated because it was suspicious. Only restore it if you are sure it is safe."),
                           "amarelo")
@@ -741,15 +741,28 @@ class Chat:
             return self.cmd_quarentena(["restaurar", escolhido.lower()])
         return None
 
+    def _descrever_na_quarentena(self, id_item: str) -> str | None:
+        """Linha "Arquivo: ..." ou "Pasta: ... (N arquivos)" de um item isolado; None se não estiver lá."""
+        q = self.ctx.quarentena
+        chave = (id_item or "").strip().lower()
+        grupo = [i for i in q.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
+        if grupo:
+            return T("  Pasta: ", "  Folder: ") + str(grupo[0].get("pasta")) + \
+                T(f" ({len(grupo)} arquivo(s))", f" ({len(grupo)} file(s))")
+        item = q.item(chave)
+        if item is None or item.get("estado") != "isolado":
+            return None
+        return T("  Arquivo: ", "  File: ") + str(item.get("origem"))
+
     def _apagar_da_quarentena(self, id_item: str):
         """Só o usuário apaga da quarentena (o arquivo vai para a Lixeira, ainda com a extensão trocada)."""
         q = self.ctx.quarentena
-        item = q.item(id_item) if id_item else None
-        if item is None or item.get("estado") != "isolado":
+        descricao = self._descrever_na_quarentena(id_item) if id_item else None
+        if descricao is None:
             self.escrever(T("Esse item não está na quarentena.", "That item is not in quarantine."), "amarelo")
             return None
         self.escrever(T("APAGAR DA QUARENTENA", "DELETE FROM QUARANTINE"), "amarelo")
-        self.escrever(T("  Arquivo: ", "  File: ") + str(item.get("origem")))
+        self.escrever(descricao)
         self.escrever(T("  Ele vai para a Lixeira do Windows, ainda com a extensão trocada (não abre com dois cliques).",
                         "  It goes to the Windows Recycle Bin, still with the changed extension (it won't open "
                         "with a double click)."))

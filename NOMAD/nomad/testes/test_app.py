@@ -637,3 +637,96 @@ class TestReabrir(unittest.TestCase):
         def falha(*a, **k):
             raise OSError("negado")
         self.assertFalse(app.reabrir(falha))
+
+
+class TestQuarentenaDePastas(unittest.TestCase):
+    """8.0: a quarentena aceita pastas (cada arquivo isolado, a pasta anotada) e restaura a pasta inteira."""
+
+    def setUp(self):
+        from nomad.ferramentas.quarentena import Quarentena
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(self._limpar)
+        self.q = Quarentena(self.d / "quarentena", "pc-1", "PC")
+        self.pasta = self.d / "Desktop" / "TESTE"
+        (self.pasta / "sub").mkdir(parents=True)
+        (self.pasta / "a.exe").write_bytes(b"MZ1")
+        (self.pasta / "sub" / "b.bat").write_bytes(b"@echo")
+
+    def _limpar(self):
+        import stat as st
+        for p in self.d.rglob("*"):
+            try:
+                os.chmod(p, st.S_IREAD | st.S_IWRITE | st.S_IEXEC)
+            except OSError:
+                pass
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_isolar_e_restaurar_a_pasta_inteira(self):
+        r = self.q.isolar([str(self.pasta)])
+        self.assertIn("2 arquivo(s)", r.texto)
+        self.assertFalse(self.pasta.exists())                        # a pasta saiu do lugar
+        itens = self.q.itens()
+        self.assertEqual({i["pasta"] for i in itens}, {str(self.pasta)})
+        self.assertEqual(len({i["grupo_pasta"] for i in itens}), 1)
+        self.assertTrue(all(i["arquivo"].endswith(".nomad_q") for i in itens))   # não abrem mais
+        self.assertIn("PASTA", self.q.listar())
+        grupo = itens[0]["grupo_pasta"]
+        r = self.q.restaurar(grupo, None)
+        self.assertIn("Pasta restaurada", r.texto)
+        self.assertEqual(r.desfazer, {"tipo": "restaurado", "caminho": str(self.pasta)})   # desfazer = isolar de novo
+        self.assertEqual((self.pasta / "sub" / "b.bat").read_bytes(), b"@echo")
+        self.assertEqual((self.pasta / "a.exe").read_bytes(), b"MZ1")
+
+    def test_desfazer_o_isolamento_da_pasta(self):
+        from nomad.historico import Entrada, inverso
+        r = self.q.isolar([str(self.pasta)])
+        entrada = Entrada(id="e1", data="", acao="quarentena.isolar", resumo="", desfazer=r.desfazer, grupo="g")
+        inverso(entrada, None, self.q).executar()
+        self.assertTrue((self.pasta / "sub" / "b.bat").exists())
+
+    def test_apagar_a_pasta_inteira(self):
+        from nomad.ferramentas.lixeira import LixeiraPasta
+        self.q.isolar([str(self.pasta)])
+        grupo = self.q.itens()[0]["grupo_pasta"]
+        r = self.q.apagar(grupo, LixeiraPasta(self.d / "lixeira"))
+        self.assertIn("2 arquivo(s)", r.texto)
+        self.assertTrue(all(i["estado"] == "apagado" for i in self.q.itens()))
+
+    def test_pasta_vazia_nao_e_isolada(self):
+        vazia = self.d / "vazia"
+        vazia.mkdir()
+        r = self.q.isolar([str(vazia)])
+        self.assertIn("vazia", r.texto)
+        self.assertTrue(vazia.exists())
+
+    @unittest.skipIf(os.name == "nt", "criar link simbólico no Windows pede permissão")
+    def test_link_dentro_da_pasta_nao_e_seguido(self):
+        fora = self.d / "fora"
+        fora.mkdir()
+        (fora / "importante.txt").write_text("x")
+        os.symlink(fora, self.pasta / "atalho")
+        r = self.q.isolar([str(self.pasta)])
+        self.assertIn("não foi seguido", r.texto)
+        self.assertTrue((fora / "importante.txt").exists())          # o que está fora continua lá
+
+
+class TestPromptEFormatacao(unittest.TestCase):
+    def test_etiqueta_de_cor_sem_fechar_some(self):
+        from nomad.cerebro import formatar
+        antigo = terminal._ansi
+        try:
+            terminal._ansi = False
+            self.assertEqual(formatar("[amarelo]Importante: leia"), "Importante: leia")
+            self.assertEqual(formatar("ok[/verde] fim"), "ok fim")
+            self.assertEqual(formatar("[vermelho]ALERTA[/vermelho]"), "ALERTA")
+        finally:
+            terminal._ansi = antigo
+
+    def test_prompt_fala_da_area_de_trabalho_e_do_administrador(self):
+        from nomad import prompts
+        texto = prompts.montar("normal", "leigo", {"Área de Trabalho": r"C:\Users\Bruno\OneDrive\Desktop"}, False)
+        self.assertIn(r"C:\Users\Bruno\OneDrive\Desktop", texto)
+        self.assertIn("Não adivinhe outro caminho", texto)
+        self.assertIn("nunca pede nem consegue administrador", texto)
+        self.assertIn("ARQUIVOS OU PASTAS", texto)
+        self.assertNotIn("a partir de um HD externo", texto)

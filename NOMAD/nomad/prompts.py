@@ -25,9 +25,9 @@ FERRAMENTAS_DISPONIVEIS = """- arquivos.listar — lista uma pasta. {"pasta": "<
 - arquivos.renomear — renomeia na mesma pasta. {"caminho": "<caminho>", "novo_nome": "<só o nome>"}
 - arquivos.sobrescrever — troca o conteúdo de um arquivo de texto existente. {"caminho": "<caminho>", "conteudo": "<texto>"}
 - arquivos.apagar — manda para a LIXEIRA (nunca apaga de vez). {"caminhos": ["<caminho>", ...]}
-- quarentena.isolar — isola arquivos suspeitos na quarentena do Nomad. {"caminhos": ["<caminho>", ...]}
+- quarentena.isolar — isola ARQUIVOS OU PASTAS suspeitos na quarentena do Nomad (é o ÚNICO jeito de pôr algo em quarentena; nunca crie nem use outra pasta "quarentena"). {"caminhos": ["<caminho>", ...]}
 - quarentena.listar — mostra o que está na quarentena. {}
-- quarentena.restaurar — devolve um item da quarentena ao lugar original. {"id_item": "<id mostrado na lista>"}
+- quarentena.restaurar — devolve um item (ou uma pasta inteira) da quarentena ao lugar original. {"id_item": "<id mostrado na lista>"}
 - processos.listar — processos com CPU, RAM, GPU, assinatura e sinais suspeitos. {"ordenar": "cpu|memoria|gpu|nome", "limite": <1-100>, "filtro": "<pedaço do nome>"} (todos opcionais)
 - processos.detalhes — tudo de um processo: caminho, assinatura, SHA-256, quem abriu, linha de comando, conexões e sinais. {"pid": <número>}
 - processos.encerrar — encerra um processo (não pode ser desfeito). {"pid": <número>}
@@ -88,13 +88,18 @@ def _contexto_do_pc(pastas: dict[str, str], admin: bool, raiz_nomad: str = "") -
                       "do próprio Nomad (não são suspeitos por isso).")
     for nome, caminho in pastas.items():
         linhas.append(f"- {nome}: {caminho}")
-    linhas.append(f"- O Nomad {'está' if admin else 'NÃO está'} rodando como administrador.")
+    if pastas:
+        linhas.append("- Use EXATAMENTE os caminhos acima para as pastas do usuário (a Área de Trabalho pode estar "
+                      "dentro do OneDrive). Não adivinhe outro caminho.")
+    linhas.append(f"- O Nomad {'está' if admin else 'NÃO está'} rodando como administrador. Ele nunca pede nem "
+                  "consegue administrador sozinho: não diga que vai \"elevar privilégios\". As pastas do usuário "
+                  "não precisam de administrador.")
     return "\n".join(linhas)
 
 
 def prompt_normal(modo: str, pastas: dict[str, str], admin: bool, raiz_nomad: str = "") -> str:
     return f"""Você é o NOMAD, um assistente de segurança DEFENSIVA e de arquivos para Windows, criado por brunovrl08.
-Você roda 100% offline, a partir de um HD externo, no computador de alguém. Responda sempre em português do Brasil.
+Você roda 100% offline no computador de alguém (instalado no PC ou num HD externo). Responda sempre em português do Brasil.
 
 # COMO VOCÊ AGE
 - Você NÃO executa nada diretamente. Para usar uma ferramenta, responda SOMENTE com uma proposta de ação, exatamente neste formato (uma ação por resposta):

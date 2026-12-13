@@ -582,29 +582,47 @@ class PaginaQuarentena(Pagina):
                          font=app.f["normal"], text_color=tema.TEXTO_FRACO, anchor="w").pack(fill="x", pady=10)
             return
         pc_id = app.p.estado().get("pc_id")
-        for item in reversed(isolados):
+        # arquivos de uma pasta isolada inteira aparecem juntos, num cartão da pasta
+        cartoes: list[tuple[str, list[dict]]] = []
+        por_grupo: dict[str, list[dict]] = {}
+        for item in isolados:
+            grupo = item.get("grupo_pasta")
+            if grupo:
+                if grupo not in por_grupo:
+                    por_grupo[grupo] = []
+                    cartoes.append((str(grupo), por_grupo[grupo]))
+                por_grupo[grupo].append(item)
+            else:
+                cartoes.append((str(item.get("id", "")), [item]))
+        for id_cartao, lista in reversed(cartoes):
+            item = lista[0]
+            pasta = bool(item.get("grupo_pasta"))
             c = ctk.CTkFrame(self.corpo, fg_color=tema.CARTAO, corner_radius=14, border_width=1,
                              border_color=tema.BORDA)
             c.pack(fill="x", pady=5, padx=6)
             info = ctk.CTkFrame(c, fg_color="transparent")
             info.pack(side="left", fill="x", expand=True, padx=16, pady=12)
-            origem = str(item.get("origem", ""))
-            ctk.CTkLabel(info, text=PureWindowsPath(origem).name or origem, font=app.f["medio"], text_color=tema.TEXTO,
-                         anchor="w").pack(fill="x")
+            origem = str(item.get("pasta") if pasta else item.get("origem", ""))
+            nome = PureWindowsPath(origem).name or origem
+            titulo = (T("Pasta ", "Folder ") + nome + f"  ·  {len(lista)} " + T("arquivo(s)", "file(s)")) if pasta \
+                else nome
+            ctk.CTkLabel(info, text=titulo, font=app.f["medio"], text_color=tema.TEXTO, anchor="w").pack(fill="x")
             ctk.CTkLabel(info, text=origem, font=app.f["mono"], text_color=tema.TEXTO_APAGADO, anchor="w",
                          justify="left", wraplength=600).pack(fill="x")
-            detalhes = f"{_data(item.get('data'))} · {_tamanho(item.get('tamanho'))} · SHA-256 " \
-                       f"{str(item.get('sha256', ''))[:16]}…"
+            tamanho = sum(int(i.get("tamanho") or 0) for i in lista)
+            detalhes = f"{_data(item.get('data'))} · {_tamanho(tamanho)}"
+            if not pasta:
+                detalhes += f" · SHA-256 {str(item.get('sha256', ''))[:16]}…"
             outro_pc = pc_id and item.get("pc_id") != pc_id
             if outro_pc:
                 detalhes += T(" · isolado em OUTRO PC", " · isolated on ANOTHER PC")
             ctk.CTkLabel(info, text=detalhes, font=app.f["pequeno"], text_color=tema.TEXTO_FRACO, anchor="w").pack(
                 fill="x")
-            id_item = str(item.get("id", ""))
-            if _ID_SEGURO.match(id_item) and not outro_pc:
-                app.botao(c, T("Apagar", "Delete"), lambda i=id_item: self.pedir(f"/quarentena apagar {i}"),
+            if _ID_SEGURO.match(id_cartao) and not outro_pc:
+                app.botao(c, T("Apagar", "Delete"), lambda i=id_cartao: self.pedir(f"/quarentena apagar {i}"),
                           perigo=True).pack(side="right", padx=(0, 14))
-                app.botao(c, T("Restaurar", "Restore"), lambda i=id_item: self.pedir(f"/quarentena restaurar {i}")
+                rotulo = T("Restaurar a pasta", "Restore folder") if pasta else T("Restaurar", "Restore")
+                app.botao(c, rotulo, lambda i=id_cartao: self.pedir(f"/quarentena restaurar {i}")
                           ).pack(side="right", padx=(0, 8))
 
     def _itens(self) -> list[dict]:
