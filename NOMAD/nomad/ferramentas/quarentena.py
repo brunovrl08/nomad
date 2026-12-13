@@ -137,8 +137,10 @@ class Quarentena:
     def _isolar_um(self, caminho: str, itens: list[dict]) -> dict:
         _sem_fluxo(caminho)
         origem = Path(_longo(caminho))
+        if not os.path.lexists(origem):
+            raise ErroFerramenta("não existe (confira o caminho)")
         if origem.is_symlink() or not origem.is_file():
-            raise ErroFerramenta("só arquivos podem ir para a quarentena (pastas: isole os arquivos de dentro)")
+            raise ErroFerramenta("só arquivos e pastas comuns podem ir para a quarentena (links não)")
         if self.pasta.is_symlink():
             raise ErroFerramenta("a pasta da quarentena foi trocada por um link")
         self.pasta.mkdir(parents=True, exist_ok=True)

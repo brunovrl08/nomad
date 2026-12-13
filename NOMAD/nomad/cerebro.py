@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import queue
 import re
 import secrets
@@ -185,6 +186,54 @@ def consertar_json(bruto: str) -> str:
         return tentativa
     except ValueError:
         return bruto
+
+
+# Nome padrão de cada pasta do usuário dentro do perfil (o Windows pode ter mudado o lugar, ex.: OneDrive).
+_NOMES_PADRAO = {"Área de Trabalho": "Desktop", "Documentos": "Documents", "Downloads": "Downloads",
+                 "Imagens": "Pictures", "Vídeos": "Videos", "Músicas": "Music"}
+
+
+def corrigir_pastas_do_usuario(bruto: str, pastas: dict[str, str],
+                               existe=os.path.isdir) -> tuple[str, list[tuple[str, str]]]:
+    """Troca C:\\Users\\X\\Desktop\\... pelo lugar real da Área de Trabalho quando ela mudou de lugar.
+
+    Modelos pequenos insistem no caminho padrão mesmo quando o prompt traz o certo (a Área de
+    Trabalho no OneDrive, por exemplo). A troca só acontece se a pasta padrão NÃO existe e o
+    Windows diz onde está a de verdade; o porteiro avalia o caminho já corrigido, como sempre.
+    """
+    perfil = pastas.get("Pasta do usuário")
+    if not perfil:
+        return bruto, []
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        return bruto, []
+    if not isinstance(dados, dict) or not isinstance(dados.get("argumentos"), dict):
+        return bruto, []
+    trocas: list[tuple[str, str]] = []
+    pares = []
+    for nome, padrao in _NOMES_PADRAO.items():
+        real = pastas.get(nome)
+        antigo = perfil.rstrip("\\/") + "\\" + padrao
+        if real and real.casefold() != antigo.casefold() and not existe(antigo):
+            pares.append((antigo, real.rstrip("\\/")))
+
+    def corrigir(valor):
+        if isinstance(valor, list):
+            return [corrigir(v) for v in valor]
+        if not isinstance(valor, str):
+            return valor
+        texto = valor.replace("/", "\\")
+        for antigo, real in pares:
+            if texto.casefold() == antigo.casefold() or texto.casefold().startswith(antigo.casefold() + "\\"):
+                novo = real + texto[len(antigo):]
+                trocas.append((valor, novo))
+                return novo
+        return valor
+    dados["argumentos"] = {k: corrigir(v) for k, v in dados["argumentos"].items()}
+    if not trocas:
+        return bruto, []
+    return json.dumps(dados, ensure_ascii=False), trocas
 
 
 def limpar_dado_externo(texto: str, limite: int) -> str:
@@ -362,7 +411,11 @@ class Cerebro:
                 self._nota("As ferramentas não estão disponíveis neste computador. Responda sem usá-las.")
                 continue
 
-            decisao = self.porteiro.avaliar(consertar_json(bruto))
+            bruto, trocas = corrigir_pastas_do_usuario(consertar_json(bruto), self.pastas)
+            for antes, depois in trocas:
+                ui.escrever(T(f"  (caminho corrigido para a pasta real: {antes} → {depois})",
+                              f"  (path corrected to the real folder: {antes} → {depois})"), "cinza")
+            decisao = self.porteiro.avaliar(bruto)
             if not decisao.valida:
                 erros_formato += 1
                 if erros_formato > MAX_TENTATIVAS_FORMATO:

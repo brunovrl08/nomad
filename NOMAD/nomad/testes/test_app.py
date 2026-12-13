@@ -730,3 +730,42 @@ class TestPromptEFormatacao(unittest.TestCase):
         self.assertIn("nunca pede nem consegue administrador", texto)
         self.assertIn("ARQUIVOS OU PASTAS", texto)
         self.assertNotIn("a partir de um HD externo", texto)
+
+
+class TestCaminhoDaAreaDeTrabalho(unittest.TestCase):
+    """8.0: a IA insiste em C:\\Users\\X\\Desktop; o Nomad troca pelo lugar real (ex.: OneDrive)."""
+    PASTAS = {"Pasta do usuário": "C:\\Users\\Bruno", "Área de Trabalho": "C:\\Users\\Bruno\\OneDrive\\Desktop",
+              "Downloads": "C:\\Users\\Bruno\\Downloads"}
+
+    def corrigir(self, argumentos, existe=lambda _p: False):
+        from nomad.cerebro import corrigir_pastas_do_usuario
+        bruto = json.dumps({"ferramenta": "quarentena", "acao": "isolar", "argumentos": argumentos})
+        novo, trocas = corrigir_pastas_do_usuario(bruto, self.PASTAS, existe)
+        return json.loads(novo)["argumentos"], trocas
+
+    def test_troca_desktop_pelo_onedrive(self):
+        args, trocas = self.corrigir({"caminhos": ["C:/Users/Bruno/Desktop/TESTE"]})
+        self.assertEqual(args["caminhos"], ["C:\\Users\\Bruno\\OneDrive\\Desktop\\TESTE"])
+        self.assertEqual(len(trocas), 1)
+
+    def test_nao_troca_se_a_pasta_padrao_existe(self):
+        args, trocas = self.corrigir({"caminhos": ["C:\\Users\\Bruno\\Desktop\\TESTE"]}, existe=lambda _p: True)
+        self.assertEqual(args["caminhos"], ["C:\\Users\\Bruno\\Desktop\\TESTE"])
+        self.assertEqual(trocas, [])
+
+    def test_nao_mexe_em_nomes_parecidos_nem_em_outras_pastas(self):
+        args, trocas = self.corrigir({"caminhos": ["C:\\Users\\Bruno\\DesktopVelho\\a.txt",
+                                                   "C:\\Users\\Bruno\\Downloads\\b.exe", "D:\\Desktop\\c"]})
+        self.assertEqual(trocas, [])
+
+    def test_json_invalido_passa_igual(self):
+        from nomad.cerebro import corrigir_pastas_do_usuario
+        self.assertEqual(corrigir_pastas_do_usuario("{quebrado", self.PASTAS), ("{quebrado", []))
+
+    def test_quarentena_de_caminho_que_nao_existe_diz_isso(self):
+        from nomad.ferramentas.quarentena import Quarentena
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        r = Quarentena(d / "q", "pc-1", "PC").isolar([str(d / "nao_existe")])
+        self.assertIn("não existe", r.texto)
+        self.assertNotIn("só arquivos", r.texto)
