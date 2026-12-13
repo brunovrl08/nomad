@@ -1,7 +1,7 @@
 """
 As três edições do Nomad, escolhidas no menu de abertura:
 
-  Nomad    versão normal (IA da versão Normal)      cor: ciano   (código "p"; antes "nomad-P")
+  Nomad    versão normal (IA da versão Normal)      cor: azul    (código "p"; antes "nomad-P"; azul da logo desde a 8.0)
   nomad-L  versão leve (IA da versão Lite)          cor: verde
   nomad-0  sem IA (Modo de Emergência)              cor: vermelho
 
@@ -41,7 +41,7 @@ class Edicao:
 
 
 POR_CODIGO = {
-    "p": Edicao("p", "Nomad", "ciano", "normal"),
+    "p": Edicao("p", "Nomad", "azul", "normal"),
     "l": Edicao("l", "nomad-L", "verde", "lite"),
     "0": Edicao("0", "nomad-0", "vermelho", "emergencia"),
 }

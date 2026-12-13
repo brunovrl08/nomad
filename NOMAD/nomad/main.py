@@ -208,9 +208,19 @@ class Chat:
             ia = "sem_ia"
         else:
             ia = motor.estado.situacao               # carregando | pronto | falhou | parado
-        return {"nome": NOME, "versao": VERSAO, "edicao": ed.nome, "cor": "vermelho" if self.s.emergencia else ed.cor,
-                "oficial": self.s.assinatura == "oficial", "idioma": "en" if idioma.ingles() else "pt",
-                "modo": self.s.modo, "ia": ia}
+        estado = {"nome": NOME, "versao": VERSAO, "edicao": ed.nome,
+                  "cor": "vermelho" if self.s.emergencia else ed.cor,
+                  "oficial": self.s.assinatura == "oficial", "idioma": "en" if idioma.ingles() else "pt",
+                  "modo": self.s.modo, "ia": ia}
+        # Para a tela Início do aplicativo (8.0): só leitura, nada aqui muda o PC.
+        hw = self.s.compat.hardware
+        estado.update({"gpu_nome": hw.gpu_nome, "vram_gb": hw.vram_gb, "ram_total_gb": hw.ram_total_gb,
+                       "impressao": self.s.manifesto.impressao_digital, "quarentena": None})
+        try:
+            estado["quarentena"] = len(self.ctx.quarentena.itens())
+        except Exception:  # noqa: BLE001 — sem quarentena ainda (ou índice ilegível): a tela mostra "—"
+            pass
+        return estado
 
     def linha_da_versao(self) -> str:
         """Ex.: "Nomad 7.6 · OFICIAL". Quem decide "oficial" é a assinatura, nunca o nome."""

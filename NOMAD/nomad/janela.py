@@ -39,7 +39,7 @@ PAINEL = "#171a21"
 BOTAO = "#262b35"
 BOTAO_ATIVO = "#323846"
 TEXTO = "#d6dae0"
-CORES = {"vermelho": "#ff6b6b", "amarelo": "#f2c94c", "verde": "#6fcf7f", "ciano": "#56c8d8",
+CORES = {"vermelho": "#ff6b6b", "amarelo": "#f2c94c", "verde": "#6fcf7f", "ciano": "#56c8d8", "azul": "#5B8CFF",
          "cinza": "#8b929c", "magenta": "#d48be0"}
 FUNDO_ALERTA = "#3a3212"
 DESLIGADO = "#6b717c"             # texto de botão que no momento não faz nada
@@ -56,6 +56,15 @@ def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int], c
         raiz = tk.Tk()
     except Exception:  # noqa: BLE001 — sem Tkinter ou sem tela: o inicio.py usa o terminal
         return None
+    return rodar(raiz, lambda p: Janela(raiz, p, comandos), fluxo)
+
+
+def rodar(raiz, montar: Callable[[ponte.Ponte], object], fluxo) -> int | None:
+    """Liga o núcleo do Nomad a uma janela já criada e roda até ela fechar.
+
+    montar(p) cria a interface (a janela de chat ou o aplicativo 8.0). Se montar falhar,
+    nada foi iniciado: devolve None e o inicio.py tenta o próximo jeito de abrir.
+    """
     p = ponte.Ponte()
     antigos = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = ponte.Saida(p)
@@ -63,7 +72,14 @@ def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int], c
     terminal.observador_progresso = p.progresso
     os.environ["COLUMNS"] = "120"              # o banner grande cabe na janela
     try:
-        Janela(raiz, p, comandos)
+        try:
+            montar(p)
+        except Exception:  # noqa: BLE001 — a interface não montou: o núcleo nem começou
+            try:
+                raiz.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+            return None
         p.iniciar(fluxo)
         raiz.mainloop()
     finally:
@@ -75,7 +91,9 @@ def abrir(fluxo: Callable[[Callable[[str], str], Callable[[str], None]], int], c
 
 
 class Janela:
-    def __init__(self, raiz, p: ponte.Ponte, comandos: bool = True) -> None:
+    def __init__(self, raiz, p: ponte.Ponte, comandos: bool = True, pai=None, topo: bool = True) -> None:
+        """pai: onde montar a conversa (no aplicativo 8.0, a aba Conversa); sem pai, ocupa a janela toda.
+        topo=False esconde a barra de cima (o aplicativo já mostra edição, OFICIAL, idioma e versão)."""
         import tkinter as tk
         from tkinter import font as tkfont
 
@@ -92,11 +110,14 @@ class Janela:
         self._pos_historico = 0
         self._ultimo_estado: dict = {}
 
-        raiz.title(f"{NOME} {VERSAO}")
-        raiz.configure(bg=FUNDO)
-        raiz.geometry("1000x720")
-        raiz.minsize(720, 480)
-        raiz.protocol("WM_DELETE_WINDOW", self.ao_fechar)
+        self.embutida = pai is not None
+        base = pai if pai is not None else raiz
+        if not self.embutida:
+            raiz.title(f"{NOME} {VERSAO}")
+            raiz.configure(bg=FUNDO)
+            raiz.geometry("1000x720")
+            raiz.minsize(720, 480)
+            raiz.protocol("WM_DELETE_WINDOW", self.ao_fechar)
 
         familias = set(tkfont.families(raiz))
         familia = next((f for f in FONTES_MONO if f in familias), "TkFixedFont")
@@ -107,20 +128,21 @@ class Janela:
         self.fonte_ui = tkfont.Font(raiz, family=familia, size=10)
 
         # --- barra de cima: edição · OFICIAL · idioma · versão -------------
-        topo = tk.Frame(raiz, bg=PAINEL, padx=12, pady=6)
-        topo.pack(side="top", fill="x")
-        self.lbl_edicao = tk.Label(topo, bg=PAINEL, fg=TEXTO, font=self.fonte_negrito)
-        self.lbl_oficial = tk.Label(topo, bg=PAINEL, fg=TEXTO, font=self.fonte_negrito)
-        self.lbl_idioma = tk.Label(topo, bg=PAINEL, fg=TEXTO, font=self.fonte_ui)
-        self.lbl_versao = tk.Label(topo, bg=PAINEL, fg=TEXTO, font=self.fonte_ui)
+        barra_topo = tk.Frame(base, bg=PAINEL, padx=12, pady=6)
+        if topo:
+            barra_topo.pack(side="top", fill="x")
+        self.lbl_edicao = tk.Label(barra_topo, bg=PAINEL, fg=TEXTO, font=self.fonte_negrito)
+        self.lbl_oficial = tk.Label(barra_topo, bg=PAINEL, fg=TEXTO, font=self.fonte_negrito)
+        self.lbl_idioma = tk.Label(barra_topo, bg=PAINEL, fg=TEXTO, font=self.fonte_ui)
+        self.lbl_versao = tk.Label(barra_topo, bg=PAINEL, fg=TEXTO, font=self.fonte_ui)
         for i, w in enumerate((self.lbl_edicao, self.lbl_oficial, self.lbl_idioma, self.lbl_versao)):
             if i:
-                tk.Label(topo, text="·", bg=PAINEL, fg=CORES["cinza"], font=self.fonte_ui).pack(side="left", padx=4)
+                tk.Label(barra_topo, text="·", bg=PAINEL, fg=CORES["cinza"], font=self.fonte_ui).pack(side="left", padx=4)
             w.pack(side="left")
 
         # --- botões de comando (embaixo) ------------------------------------
         # (no Atualizar Nomad, comandos=False: a barra fica escondida; o aviso da IA também não se aplica)
-        self.barra_comandos = tk.Frame(raiz, bg=PAINEL, padx=8, pady=6)
+        self.barra_comandos = tk.Frame(base, bg=PAINEL, padx=8, pady=6)
         if comandos:
             self.barra_comandos.pack(side="bottom", fill="x")
         self.btn_comandos: dict[str, object] = {}
@@ -141,7 +163,7 @@ class Janela:
         self.lbl_ia.pack(side="right")
 
         # --- área de resposta (fica amarela quando o Nomad espera você) -----
-        self.area = tk.Frame(raiz, bg=FUNDO, padx=8, pady=6, highlightthickness=2, highlightbackground=FUNDO,
+        self.area = tk.Frame(base, bg=FUNDO, padx=8, pady=6, highlightthickness=2, highlightbackground=FUNDO,
                              highlightcolor=FUNDO)
         self.area.pack(side="bottom", fill="x")
         self.lbl_aviso = tk.Label(self.area, bg=FUNDO, fg=CORES["amarelo"], font=self.fonte_ui, anchor="w")
@@ -168,7 +190,7 @@ class Janela:
             pass
         estilo.configure("Nomad.Horizontal.TProgressbar", troughcolor=PAINEL, background=CORES["ciano"],
                          bordercolor=PAINEL, lightcolor=CORES["ciano"], darkcolor=CORES["ciano"])
-        self.quadro_progresso = tk.Frame(raiz, bg=FUNDO, padx=8, pady=4)
+        self.quadro_progresso = tk.Frame(base, bg=FUNDO, padx=8, pady=4)
         self.lbl_progresso = tk.Label(self.quadro_progresso, bg=FUNDO, fg=TEXTO, font=self.fonte_ui, anchor="w")
         self.lbl_progresso.pack(side="left")
         self.barra = ttk.Progressbar(self.quadro_progresso, style="Nomad.Horizontal.TProgressbar", maximum=1000,
@@ -181,7 +203,7 @@ class Janela:
         self.btn_cancelar.pack(side="left", padx=(8, 0))
 
         # --- conversa -------------------------------------------------------
-        meio = tk.Frame(raiz, bg=FUNDO)
+        meio = tk.Frame(base, bg=FUNDO)
         meio.pack(side="top", fill="both", expand=True)
         rolagem = tk.Scrollbar(meio, bg=PAINEL, troughcolor=FUNDO, activebackground=BOTAO_ATIVO, relief="flat")
         rolagem.pack(side="right", fill="y")
@@ -496,7 +518,8 @@ class Janela:
             titulo = f"{nome} {versao} · {rotulo}"
         self.lbl_idioma.configure(text="PT" if e["idioma"] == "pt" else "EN")
         self.lbl_versao.configure(text=f"{nome} {versao}")
-        self.raiz.title(titulo)
+        if not self.embutida:
+            self.raiz.title(titulo)
         ia = e.get("ia")
         aviso_ia = {"carregando": (T("IA carregando...", "AI loading..."), "cinza"),
                     "falhou": (T("IA falhou: use /status", "AI failed: use /status"), "vermelho")}.get(ia or "")

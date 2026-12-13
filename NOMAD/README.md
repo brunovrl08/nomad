@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: versão 7.9 (sem o nomad-D; o nomad-P agora se chama Nomad; mais botões na janela)**
+> **Estado atual: versão 8.0 (o aplicativo: janela com barra lateral, nas cores da logo)**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
@@ -23,6 +23,8 @@ Created by: brunovrl08
 > - **Etapa C (7.7):** a primeira abertura baixa o motor e o modelo da edição escolhida, com retomada e conferência de SHA-256; comando `/baixar`; Python portátil com Tkinter montado no GitHub Actions. Ver "Primeira abertura e downloads" abaixo.
 > - **Etapa D (7.8):** programa Atualizar Nomad (`nomad/atualizar.py`), que funciona mesmo com o Nomad quebrado: versão oficial, outro link ou arquivo (não oficial para qualquer pessoa, com NAO OFICIAL digitado), outra instalação, voltar à versão anterior e reparar. Ver "Atualizar Nomad" abaixo.
 >
+> - **8.0:** o aplicativo do Nomad (CustomTkinter): barra lateral com Início, Conversa, Verificar, Quarentena, Histórico e Ajustes; tela Início com os dados do PC; logo e cores novas. Ver "O aplicativo (8.0)" abaixo.
+>
 > Próxima etapa do aplicativo: E (instalador .exe e executáveis assinados).
 >
 > As outras ferramentas chegam nas próximas etapas. Este README cresce a cada etapa.
@@ -34,9 +36,9 @@ Created by: brunovrl08
 1. Instale o **Python 3.12 (64 bits)** de python.org, só para os testes desta fase. Nas etapas C e E o Python portátil passa a vir com o app.
 2. Extraia o zip do código numa pasta **vazia**. Nunca extraia por cima de uma versão antiga. Ficam lado a lado a pasta `NOMAD` e o `construir.py`.
 3. Dê dois cliques em `NOMAD\nomad\testes\rodar_testes.bat`. O esperado é `OK` no final.
-4. Monte a cópia para testar: `python construir.py publica`. Ela fica em `dist\NOMAD_7.9_publica\NOMAD`, já com o manifesto.
+4. Monte a cópia para testar: `python construir.py publica`. Ela fica em `dist\NOMAD_8.0_publica\NOMAD`, já com o manifesto.
 5. Para testar com IA, copie as pastas `motor` e `modelo` para dentro dessa pasta. O Nomad confere esses arquivos com a lista oficial de downloads e aceita sozinho os que baterem.
-6. Abra com `.\iniciar_nomad.bat --janela` (dentro de `dist\NOMAD_7.9_publica\NOMAD`). Ela aparece como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
+6. Abra com `.\iniciar_nomad.bat --janela` (dentro de `dist\NOMAD_8.0_publica\NOMAD`). Ela aparece como **NÃO OFICIAL**, e isso é esperado: só as versões publicadas pelo GitHub são oficiais.
 7. Para testar o **modo instalado**, crie um arquivo vazio `instalacao.json` ao lado de `iniciar_nomad.bat` e abra de novo. Apague o arquivo para voltar ao modo portátil.
 
 Alguns testes podem aparecer como `skipped`, e isso é esperado:
@@ -94,6 +96,20 @@ O Python portátil (Python 3.12.10 "embeddable" de python.org, com o SHA-256 con
 
 ---
 
+## O aplicativo (8.0)
+
+`iniciar_nomad.bat --janela` (e, no app instalado, o atalho) abre o **aplicativo do Nomad**: uma janela com barra lateral, nas cores da logo (azul e violeta). Se ele não puder abrir, o Nomad abre a janela de chat antiga (também com `--classica`), e, se nem ela abrir, continua no terminal.
+
+- **Barra lateral:** a logo, as abas e, embaixo, o nome com a versão, OFICIAL ou NÃO OFICIAL, o idioma e a edição (na cor dela). Nunca o nome do modelo de IA.
+- **Início:** os dados do PC, atualizados a cada 2 segundos: uso do processador, da placa de vídeo (só NVIDIA mostra o uso; as outras mostram o nome), da memória RAM e do disco do Windows, o sistema, há quanto tempo o PC está ligado, se há rede, os processos rodando e os arquivos em quarentena. Tudo só leitura, sem administrador e sem internet (`nomad/dados_pc.py`). A faixa de cima mostra se o Nomad está íntegro e é OFICIAL; ela não inventa uma verificação do PC que ainda não existe.
+- **Conversa** (a segunda aba): a mesma conversa da janela de chat, com os mesmos botões. Enquanto o Nomad abre (aviso, edições), o aplicativo fica nela. Quando o Nomad fica pronto, vai para o Início. Sempre que o Nomad pede uma resposta, ele volta para a Conversa, e a aba fica amarela se você estiver em outra.
+- **Verificar, Quarentena e Histórico:** por enquanto, abrem a conversa com o comando certo. As telas próprias chegam com as etapas dessas ferramentas.
+- **Ajustes:** o resumo das três edições e botões para trocar a edição, o idioma, o jeito de explicar, os sons, atualizar, baixar a IA, ver os modelos, os registros, o status e a ajuda. Os botões só fazem o pedido na Conversa, onde o Nomad confirma com você.
+- **Logo e cores:** o "Porteiro N" (`nomad/recursos/`, também como ícone do Windows). A cor da edição Nomad passa a ser azul; o nomad-L continua verde e o nomad-0 vermelho. Verde, amarelo e vermelho continuam querendo dizer protegido, suspeito e ameaça.
+- O CustomTkinter (licença MIT) vai junto em `nomad/_libs`, com o darkdetect e o packaging, e está no manifesto como todo o resto (ver `nomad/_libs/LEIA-ME.txt`).
+
+---
+
 ## Janela de chat (Etapa B, versão 7.6)
 
 Para abrir na janela: num terminal dentro da pasta `NOMAD`, rode `iniciar_nomad.bat --janela`. No app instalado (etapa E), o atalho já abre a janela, sem terminal. Se a janela não puder abrir, o Nomad continua no terminal e avisa.
@@ -127,7 +143,7 @@ Para abrir, dê dois cliques em `iniciar_nomad.bat`. A abertura segue esta ordem
 
 | Edição | Para quem | IA | Cor |
 |---|---|---|---|
-| **Nomad** | todos (versão normal; antes "nomad-P") | modelo da versão Normal | ciano |
+| **Nomad** | todos (versão normal; antes "nomad-P") | modelo da versão Normal | azul (desde a 8.0) |
 | **nomad-L** | todos, em PCs mais fracos | modelo da versão Lite | verde |
 | **nomad-0** | sem IA (Modo de Emergência) | nenhuma | vermelho |
 
@@ -204,7 +220,7 @@ No app, o motor e o modelo chegam depois da instalação. Se **só** eles estive
 O `construir.py` (fica **fora** da pasta `NOMAD`, ao lado dela) gera o Nomad a partir do código-fonte:
 
 ```
-python construir.py publica     → dist\NOMAD_7.9_publica\NOMAD  e  dist\NOMAD_7.9_publica.zip
+python construir.py publica     → dist\NOMAD_8.0_publica\NOMAD  e  dist\NOMAD_7.9_publica.zip
 ```
 
 A pasta já tem um manifesto **sem** assinatura (NÃO OFICIAL), para testar. O zip é o que o GitHub Actions assina. Os testes (`nomad\testes`) não vão para o app. Antes de terminar, o `construir.py` **confere** que os testes não estão lá e que o Nomad carrega só com as edições Nomad, nomad-L e nomad-0. Se algo falhar, nada é gerado.

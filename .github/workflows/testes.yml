@@ -52,3 +52,6 @@ jobs:
       - name: A janela do Nomad abre com o Python portátil
         working-directory: NOMAD
         run: ..\dist\python\python.exe -I -B -X utf8 -c "import sys; sys.path.insert(0, '.'); import tkinter; from nomad import janela, ponte; r = tkinter.Tk(); janela.Janela(r, ponte.Ponte()); r.update(); r.destroy(); print('janela ok')"
+      - name: O aplicativo (8.0) abre com o Python portátil
+        working-directory: NOMAD
+        run: ..\dist\python\python.exe -I -B -X utf8 -c "import sys; sys.path.insert(0, '.'); import nomad, customtkinter as ctk; from nomad import app, ponte; ctk.set_appearance_mode('dark'); r = ctk.CTk(); a = app.App(r, ponte.Ponte(), ctk); r.update(); a._parar_coleta.set(); r.destroy(); print('aplicativo ok')"
