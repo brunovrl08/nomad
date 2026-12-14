@@ -1,5 +1,43 @@
 # Code signing policy
 
+**Status:** Nomad is applying to the SignPath Foundation open source program. Until the application is approved, `NomadSetup.exe` is published **without** a code signing certificate.
+
+Once approved: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+## What is signed
+
+- `NomadSetup.exe` (the Windows installer), attached to [GitHub Releases](https://github.com/brunovrl08/nomad/releases).
+- Only files built by GitHub Actions in this public repository, from the source code in it (`.github/workflows/publicar.yml`). Nothing is signed outside of it.
+- Third-party components bundled in the installer (the embeddable Python from python.org, already signed by the Python Software Foundation, and the open source libraries in `NOMAD/nomad/_libs`) are not presented as Nomad code.
+
+## Team roles
+
+| Role | Member |
+|---|---|
+| Author (committer) | [brunovrl08](https://github.com/brunovrl08) |
+| Reviewer | [brunovrl08](https://github.com/brunovrl08): changes from other people only enter through reviewed pull requests |
+| Approver | [brunovrl08](https://github.com/brunovrl08): every signing request is approved manually in the protected `assinatura` GitHub environment |
+
+All team members use multi-factor authentication on GitHub and SignPath.
+
+## Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Nomad has no telemetry. It only uses the internet when the user asks for or confirms it:
+
+- on first run and with `/baixar`: downloads the AI engine (KoboldCpp, from GitHub) and the AI model (from Hugging Face), checking the SHA-256 of every file;
+- with `/atualizar` and the "Atualizar Nomad" program: checks this repository's GitHub Releases for new versions;
+- in the future, the VirusTotal lookup: sends only the file hash, and the whole file only with explicit confirmation.
+
+## What Nomad does on the system
+
+Nomad is a **defensive** security and file management assistant. Every action that changes the PC goes through Nomad's gatekeeper and asks for the user's confirmation first. It never executes suspicious files and does not look for or exploit vulnerabilities in other systems.
+
+The installer installs for the current user only, in `%LOCALAPPDATA%\Nomad`, without administrator rights. To uninstall: **Settings → Apps → Nomad → Uninstall**. Uninstalling asks whether Nomad's data should also be deleted.
+
+---
+
+# Política de assinatura de código (português)
+
 **Status:** o Nomad está se inscrevendo no programa de código aberto da SignPath Foundation. Enquanto a inscrição não é aprovada, o `NomadSetup.exe` sai **sem** assinatura de código.
 
 Depois da aprovação, os instaladores do Windows terão: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
