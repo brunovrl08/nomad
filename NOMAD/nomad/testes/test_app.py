@@ -335,6 +335,21 @@ class TestAppDeVerdade(unittest.TestCase):
         self.assertTrue(self.girar(lambda: not self.a.dialogo.aberto))
         self.assertTrue(self.girar(lambda: "resposta: s" in self.a.chat.texto.get("1.0", "end")))
 
+    def test_pergunta_na_conversa_tambem_abre_a_janelinha(self):
+        def antes(perguntar, mostrar):
+            mostrar("Escolha o idioma")
+            perguntar("[1] Português  [2] English: ")
+        self.iniciar_chat(antes)
+        self.assertTrue(self.girar(lambda: self.a.dialogo.aberto))
+        self.assertEqual(self.a.aba_atual, "conversa")
+        rotulos = [w.cget("text") for w in self.a.dialogo.botoes.winfo_children()]
+        self.assertEqual(rotulos, ["Português", "English"])
+        self.a.dialogo.ver_na_conversa()                               # quer ler a Conversa: a janelinha some
+        self.girar(segundos=0.5)
+        self.assertFalse(self.a.dialogo.aberto)
+        self.a.mostrar("ajustes")                                      # em outra aba ela volta
+        self.assertTrue(self.a.dialogo.aberto)
+
     def test_confirmacao_forte_continua_digitada(self):
         def antes(perguntar, mostrar):
             self.p.perguntar_chat("nomad> ")
@@ -837,3 +852,47 @@ class TestRestaurarUmArquivoDaPasta(TestQuarentenaDePastas):
         texto = prompts.montar("normal", "leigo", {}, False)
         self.assertIn("seja CURTO", texto)
         self.assertIn("id da PASTA", texto)
+
+
+class TestAjustes82(unittest.TestCase):
+    """8.2: idioma na primeira abertura; quarentena.ler e listar com pastas."""
+
+    def test_escolher_idioma_na_primeira_vez(self):
+        from nomad import idioma, inicio, preferencias
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        self.addCleanup(idioma.definir, "pt")
+        pc = SimpleNamespace(pasta=d)
+        saida, perguntas = [], []
+        inicio._escolher_idioma(pc, lambda p: perguntas.append(p) or "2", saida.append)
+        self.assertEqual(preferencias.ler(d, "idioma"), "en")
+        self.assertTrue(idioma.ingles())
+        self.assertIn("mudar depois", "\n".join(saida))
+        from nomad import ponte
+        p = ponte.classificar(perguntas[0])
+        self.assertEqual([b.rotulo for b in p.botoes], ["Português", "English"])   # botões na janelinha
+
+    def test_idioma_padrao_e_portugues(self):
+        from nomad import idioma, inicio, preferencias
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        self.addCleanup(idioma.definir, "pt")
+
+        def fim(_p):
+            raise EOFError
+        inicio._escolher_idioma(SimpleNamespace(pasta=d), fim, lambda _t: None)
+        self.assertEqual(preferencias.ler(d, "idioma"), "pt")
+
+
+class TestLerPastaDaQuarentena(TestQuarentenaDePastas):
+    def test_ler_pelo_id_da_pasta_e_listar_os_ids_dos_arquivos(self):
+        (self.pasta / "a.exe").write_bytes(b"echo um")
+        self.q.isolar([str(self.pasta)])
+        grupo = self.q.itens()[0]["grupo_pasta"]
+        texto = self.q.ler(grupo)
+        self.assertIn("2 arquivo(s)", texto)
+        self.assertIn("echo um", texto)
+        self.assertIn("@echo", texto)
+        lista = self.q.listar()
+        for i in self.q.itens():
+            self.assertIn(f"[{i['id']}]", lista)                      # cada arquivo com o seu id

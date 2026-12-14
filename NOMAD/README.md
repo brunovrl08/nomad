@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: versão 8.1 (o instalador NomadSetup.exe)**
+> **Estado atual: versão 8.2 (idioma na primeira abertura, perguntas em janelinha, leitura de pastas na quarentena)**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.

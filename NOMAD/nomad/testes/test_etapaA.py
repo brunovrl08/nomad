@@ -308,7 +308,8 @@ class TestAberturaDoAppPublicoInstalado(unittest.TestCase):
 
     def test_abre_ate_o_menu_sem_nomad_d(self):
         # consentimento CONCORDO, menu: Enter (recomendada), depois o chat recebe /sair
-        codigo, texto = self.abrir(entradas="CONCORDO\n\n/sair\n")
+        # 8.2: idioma primeiro (1 = português), consentimento, menu: Enter (recomendada), depois /sair
+        codigo, texto = self.abrir(entradas="1\nCONCORDO\n\n/sair\n")
         self.assertIn("está instalado neste computador", texto)     # nada de "HD externo" no app instalado
         self.assertNotIn("HD externo", texto)
         self.assertNotIn("nomad-D", texto)

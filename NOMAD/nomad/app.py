@@ -43,7 +43,7 @@ RAIZ_NOMAD = Path(__file__).resolve().parent.parent
 INTERVALO_DADOS_S = 2.0           # dados do PC: de 2 em 2 segundos
 INTERVALO_TELA_MS = 400           # a tela confere o estado do Nomad
 ABAS = ("inicio", "conversa", "verificar", "quarentena", "historico", "ajustes")
-LINHAS_DE_CONTEXTO = 14           # o que aparece na janelinha de confirmação, acima da pergunta
+LINHAS_DE_CONTEXTO = 40           # o que aparece na janelinha de confirmação, acima da pergunta
 _ID_SEGURO = re.compile(r"^[\w\-]{1,64}$")
 _reiniciar_depois_de_fechar = False   # "Reiniciar agora" (Ajustes): abre o Nomad de novo quando este fechar
 
@@ -241,13 +241,13 @@ class App:
         self._pintar_nav()
         if aba in self.abas:
             self.abas[aba].ao_mostrar()
-        if aba == "conversa":
-            self.dialogo.fechar()
+        if aba == "conversa" and not (hasattr(self, "dialogo") and self.dialogo.aberto):
             try:
                 self.chat.entrada.focus_set()
             except Exception:  # noqa: BLE001
                 pass
-        elif hasattr(self, "dialogo") and self._pergunta_pendente() and not self.dialogo.aberto:
+        if hasattr(self, "dialogo") and self._pergunta_pendente() and not self.dialogo.aberto \
+                and not (aba == "conversa" and self.dialogo.dispensada is self.chat.pergunta):
             self.dialogo.abrir(self._recentes_como_segs(), self.chat.pergunta)
         if hasattr(self, "dialogo") and self.dialogo.aberto:
             self.dialogo.quadro.lift()
@@ -318,7 +318,8 @@ class App:
                         self._reconstruir_depois = False
                         self._reconstruir_abas()
                 self._recentes.clear()
-            elif self.aba_atual != "conversa":
+            else:
+                # Toda pergunta do Nomad (aviso, edição, confirmações...) aparece numa janelinha, em qualquer aba
                 self.dialogo.abrir(list(self._recentes) + [ev[1]], pergunta)
             self._pintar_nav()
         elif tipo == "respondida":
@@ -875,6 +876,7 @@ class Dialogo:
         ctk = app.ctk
         self.app = app
         self.aberto = False
+        self.dispensada = None             # pergunta que o usuário preferiu responder na Conversa
         self.quadro = ctk.CTkFrame(app.conteudo, fg_color=tema.CARTAO, corner_radius=18, border_width=2,
                                    border_color=tema.AMARELO, width=680)
         self.lbl_titulo = ctk.CTkLabel(self.quadro, text="", font=app.f["medio"], text_color=tema.AMARELO,
@@ -895,7 +897,7 @@ class Dialogo:
         self.entrada.bind("<Return>", lambda _e: self.enviar_digitado())
         self.btn_enviar = app.botao(linha, "", self.enviar_digitado, altura=36)
         self.btn_enviar.pack(side="left", padx=(8, 0))
-        self.btn_conversa = app.botao(linha, "", lambda: app.mostrar("conversa"), altura=36)
+        self.btn_conversa = app.botao(linha, "", self.ver_na_conversa, altura=36)
         self.btn_conversa.pack(side="left", padx=(8, 0))
         self.lbl_dica = ctk.CTkLabel(self.quadro, text="", font=app.f["pequeno"], text_color=tema.TEXTO_FRACO,
                                      anchor="w")
@@ -935,6 +937,13 @@ class Dialogo:
         self.quadro.lift()
         self.aberto = True
         self.entrada.focus_set()
+
+    def ver_na_conversa(self) -> None:
+        """Esconde a janelinha para ler a Conversa; a pergunta continua esperando lá, com os botões dela.
+        Em outra aba, a janelinha volta."""
+        self.dispensada = self.app.chat.pergunta
+        self.fechar()
+        self.app.mostrar("conversa")
 
     def enviar_digitado(self) -> None:
         texto = self.entrada.get()
