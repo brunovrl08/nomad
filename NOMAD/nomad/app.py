@@ -866,10 +866,12 @@ def _tamanho(n) -> str:
 
 # ============================================================ confirmação --
 class Dialogo:
-    """Janelinha por cima da aba quando o Nomad pede uma resposta fora da Conversa.
+    """Janelinha por cima do aplicativo quando o Nomad pede uma resposta.
 
-    Mostra as últimas linhas que o Nomad escreveu (o O QUÊ, ONDE e POR QUÊ), a pergunta e os
-    mesmos botões da Conversa. Confirmações fortes continuam digitadas no campo de texto.
+    Mostra um título e um resumo curto (ponte.descrever) no lugar do texto da conversa, e só
+    botões. O campo de texto aparece apenas quando a resposta precisa ser digitada: as
+    confirmações fortes (CONCORDO, ATUALIZAR, o número de itens...) e as perguntas abertas
+    (um link, um caminho). Sem descrição, o resumo é montado das últimas linhas, sem o banner.
     """
 
     def __init__(self, app: App) -> None:
@@ -877,66 +879,103 @@ class Dialogo:
         self.app = app
         self.aberto = False
         self.dispensada = None             # pergunta que o usuário preferiu responder na Conversa
+        self.f_titulo = _fonte(ctk, 22, True)
+        self.f_texto = _fonte(ctk, 16)
+        self.f_botao = _fonte(ctk, 16, True)
         self.quadro = ctk.CTkFrame(app.conteudo, fg_color=tema.CARTAO, corner_radius=18, border_width=2,
                                    border_color=tema.AMARELO, width=680)
-        self.lbl_titulo = ctk.CTkLabel(self.quadro, text="", font=app.f["medio"], text_color=tema.AMARELO,
-                                       anchor="w")
-        self.lbl_titulo.pack(fill="x", padx=20, pady=(16, 6))
-        self.texto = ctk.CTkTextbox(self.quadro, height=220, width=640, font=app.f["mono"], fg_color=tema.CARTAO,
-                                    text_color=tema.TEXTO, wrap="word", border_width=0)
-        self.texto.pack(fill="x", padx=14)
-        for nome, cor in _janela.CORES.items():
-            self.texto.tag_config(nome, foreground=cor)
+        self.lbl_titulo = ctk.CTkLabel(self.quadro, text="", font=self.f_titulo, text_color=tema.TEXTO,
+                                       anchor="w", justify="left", wraplength=620)
+        self.lbl_titulo.pack(fill="x", padx=28, pady=(24, 8))
+        self.lbl_texto = ctk.CTkLabel(self.quadro, text="", font=self.f_texto, text_color=tema.TEXTO_FRACO,
+                                      anchor="w", justify="left", wraplength=620)
+        self.lbl_texto.pack(fill="x", padx=28)
         self.botoes = ctk.CTkFrame(self.quadro, fg_color="transparent")
-        self.botoes.pack(fill="x", padx=20, pady=(8, 0))
-        linha = ctk.CTkFrame(self.quadro, fg_color="transparent")
-        linha.pack(fill="x", padx=20, pady=(8, 16))
-        self.entrada = ctk.CTkEntry(linha, font=app.f["normal"], height=36, fg_color=tema.FUNDO_ENTRADA,
+        self.botoes.pack(fill="x", padx=28, pady=(20, 0))
+        self.linha_texto = ctk.CTkFrame(self.quadro, fg_color="transparent")
+        self.entrada = ctk.CTkEntry(self.linha_texto, font=self.f_texto, height=44, fg_color=tema.FUNDO_ENTRADA,
                                     border_color=tema.BOTAO_BORDA, text_color=tema.TEXTO)
         self.entrada.pack(side="left", fill="x", expand=True)
         self.entrada.bind("<Return>", lambda _e: self.enviar_digitado())
-        self.btn_enviar = app.botao(linha, "", self.enviar_digitado, altura=36)
-        self.btn_enviar.pack(side="left", padx=(8, 0))
-        self.btn_conversa = app.botao(linha, "", self.ver_na_conversa, altura=36)
-        self.btn_conversa.pack(side="left", padx=(8, 0))
-        self.lbl_dica = ctk.CTkLabel(self.quadro, text="", font=app.f["pequeno"], text_color=tema.TEXTO_FRACO,
+        self.btn_enviar = ctk.CTkButton(self.linha_texto, text="", command=self.enviar_digitado, height=44,
+                                        corner_radius=12, font=self.f_botao, fg_color=tema.AZUL,
+                                        hover_color="#7A9DFF", text_color=tema.TEXTO_SOBRE_AZUL)
+        self.btn_enviar.pack(side="left", padx=(10, 0))
+        self.lbl_dica = ctk.CTkLabel(self.quadro, text="", font=app.f["pequeno"], text_color=tema.TEXTO_APAGADO,
                                      anchor="w")
+        self.btn_conversa = ctk.CTkButton(self.quadro, text="", command=self.ver_na_conversa, height=30,
+                                          fg_color="transparent", hover_color=tema.BOTAO, font=app.f["pequeno"],
+                                          text_color=tema.TEXTO_APAGADO)
+
+    # --- texto curto ------------------------------------------------------
+    @staticmethod
+    def resumo_automatico(linhas: list, rotulo_segs) -> tuple[str, list[str]]:
+        """Sem descrição do núcleo: a pergunta limpa vira o título; até 3 linhas antes dela, o texto."""
+        def texto(segs) -> str:
+            return "".join(t for t, _e in segs).strip()
+        pergunta = texto(rotulo_segs) if rotulo_segs else ""
+        pergunta = re.sub(r"\[[0-9A-Za-z]\]\s+[^\[]+", "", pergunta)                 # opções viram botões
+        pergunta = re.sub(r"\[(?:S/N|Y/N)\]|\((?:Enter[^)]*)\)|Digite \"sim\" para confirmar:|"
+                          r"Type \"yes\" to confirm:", "", pergunta, flags=re.IGNORECASE)
+        pergunta = " ".join(pergunta.split()).strip(" :")
+        uteis = []
+        for segs in linhas:
+            t = texto(segs)
+            if not t or any(c in t for c in "█╗╔╝╚═║") or re.fullmatch(r"[\s_|/\\()`'.,-]+", t) \
+                    or t.startswith("Created by"):
+                continue
+            uteis.append(" ".join(t.split()))
+        return pergunta, uteis[-3:]
 
     def abrir(self, linhas: list, pergunta: ponte.Pergunta) -> None:
         app = self.app
-        self.lbl_titulo.configure(text=T("O Nomad precisa da sua resposta", "Nomad needs your answer"))
-        self.btn_enviar.configure(text=T("Enviar", "Send"))
-        self.btn_conversa.configure(text=T("Ver na Conversa", "Open in Chat"))
-        self.texto.configure(state="normal")
-        self.texto.delete("1.0", "end")
-        for segs in linhas:
-            for texto, etiquetas in segs:
-                self.texto.insert("end", texto, tuple(e for e in etiquetas if e in _janela.CORES))
-            self.texto.insert("end", "\n")
-        self.texto.configure(state="disabled")
-        self.texto.see("end")
+        rotulo = linhas[-1] if linhas else None
+        if pergunta.titulo:
+            titulo, corpo = pergunta.titulo, list(pergunta.resumo)
+        else:
+            titulo, corpo = self.resumo_automatico(linhas[:-1], rotulo)
+            titulo = titulo or T("O Nomad precisa da sua resposta", "Nomad needs your answer")
+        self.lbl_titulo.configure(text=titulo)
+        self.lbl_texto.configure(text="\n".join(corpo))
         for w in self.botoes.winfo_children():
             w.destroy()
         if pergunta.seletor:
-            rotulo = T("Escolher pasta...", "Choose folder...") if pergunta.seletor == "pasta" \
+            rotulo_sel = T("Escolher pasta...", "Choose folder...") if pergunta.seletor == "pasta" \
                 else T("Escolher arquivo...", "Choose file...")
-            app.botao(self.botoes, rotulo, lambda t=pergunta.seletor: app.chat.escolher_caminho(t), altura=36).pack(
-                side="left", padx=(0, 8))
+            self._botao(rotulo_sel, lambda t=pergunta.seletor: app.chat.escolher_caminho(t), None)
         for b in pergunta.botoes:
-            cor = {"vermelho": True}.get(b.cor or "", False)
-            app.botao(self.botoes, b.rotulo, lambda r=b.resposta, t=b.rotulo: app.chat.enviar(r, eco=t),
-                      perigo=cor, principal=b.cor == "verde", altura=36).pack(side="left", padx=(0, 8))
+            self._botao(b.rotulo, lambda r=b.resposta, t=b.rotulo: app.chat.enviar(r, eco=t), b.cor)
+        precisa_digitar = not pergunta.botoes and pergunta.tipo in ("digitado", "texto")
+        self.linha_texto.pack_forget()
+        self.lbl_dica.pack_forget()
+        self.btn_conversa.pack_forget()
         self.entrada.delete(0, "end")
-        if pergunta.tipo == "digitado":
-            self.lbl_dica.configure(text=T("Confirmação forte: digite exatamente o que foi pedido e aperte Enter.",
-                                           "Strong confirmation: type exactly what was asked and press Enter."))
-            self.lbl_dica.pack(fill="x", padx=20, pady=(0, 12))
-        else:
-            self.lbl_dica.pack_forget()
+        if precisa_digitar:
+            self.btn_enviar.configure(text=T("Confirmar", "Confirm") if pergunta.tipo == "digitado"
+                                      else T("Enviar", "Send"))
+            self.linha_texto.pack(fill="x", padx=28, pady=(16, 0))
+            if pergunta.tipo == "digitado":
+                self.lbl_dica.configure(text=T("Confirmação forte: digite exatamente o que foi pedido.",
+                                               "Strong confirmation: type exactly what was asked."))
+                self.lbl_dica.pack(fill="x", padx=28, pady=(6, 0))
+        self.btn_conversa.configure(text=T("Ver na Conversa", "Open in Chat"))
+        self.btn_conversa.pack(anchor="e", padx=20, pady=(10, 14))
         self.quadro.place(relx=0.5, rely=0.5, anchor="center")
         self.quadro.lift()
         self.aberto = True
-        self.entrada.focus_set()
+        if precisa_digitar:
+            self.entrada.focus_set()
+
+    def _botao(self, rotulo: str, comando, cor: str | None) -> None:
+        ctk = self.app.ctk
+        principal = cor in ("verde", "azul", "ciano")
+        perigo = cor == "vermelho"
+        b = ctk.CTkButton(self.botoes, text=rotulo, command=comando, height=48, corner_radius=12, font=self.f_botao,
+                          fg_color=tema.AZUL if principal else (tema.VERMELHO_FUNDO if perigo else tema.BOTAO),
+                          hover_color="#7A9DFF" if principal else tema.BORDA, border_width=0 if principal else 1,
+                          border_color=tema.VERMELHO_BORDA if perigo else tema.BOTAO_BORDA,
+                          text_color=tema.TEXTO_SOBRE_AZUL if principal else (tema.VERMELHO if perigo else tema.TEXTO))
+        b.pack(side="left", padx=(0, 10), ipadx=12)
 
     def ver_na_conversa(self) -> None:
         """Esconde a janelinha para ler a Conversa; a pergunta continua esperando lá, com os botões dela.

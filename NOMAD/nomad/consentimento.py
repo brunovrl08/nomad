@@ -120,12 +120,26 @@ def pedir_consentimento(pc: InfoPC, perguntar: Callable[[str], str], mostrar: Ca
                         instalado: bool = False) -> bool:
     registro = pc.pasta / "consentimentos.jsonl"
     try:
+        from . import ponte
         if ja_aceitou_antes(registro):
+            ponte.descrever(T("Continuar neste PC?", "Continue on this PC?"),
+                            [T("O Nomad vai ler arquivos, processos e configurações deste computador.",
+                               "Nomad will read files, processes and settings on this computer."),
+                             T("Nada é alterado sem você confirmar.", "Nothing is changed without your confirmation.")])
             mostrar(T(TEXTO_CURTO, TEXTO_CURTO_EN))
             resposta = perguntar(T("Continuar? [S/N] ", "Continue? [Y/N] "))
             aceitou = sim(resposta)
             tipo = "curto"
         else:
+            ponte.descrever(T("Aviso de acesso", "Access notice"), [
+                T("O Nomad vai LER arquivos, processos, programas e configurações deste computador.",
+                  "Nomad will READ files, processes, programs and settings on this computer."),
+                T("Ele só PROPÕE ações: nada é apagado, movido ou encerrado sem você confirmar.",
+                  "It only PROPOSES actions: nothing is deleted, moved or stopped without your confirmation."),
+                T("Ele não envia nada para a internet sem perguntar.", "It sends nothing to the internet without asking."),
+                T(f"Use só em computadores seus ou com autorização do dono. Para continuar, digite "
+                  f"{PALAVRA_CONSENTIMENTO}.", f"Only use it on your own computers or with the owner's permission. "
+                  f"To continue, type {PALAVRA_CONSENTIMENTO_EN}.")])
             mostrar(texto_completo(instalado))
             resposta = perguntar(T(f"Para continuar, o dono do computador deve digitar {PALAVRA_CONSENTIMENTO}: ",
                                    f"To continue, the computer owner must type {PALAVRA_CONSENTIMENTO_EN}: "))

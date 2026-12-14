@@ -70,6 +70,14 @@ def menu(versao_recomendada: str, motivo: str, perguntar: Callable[[str], str], 
         if versao_recomendada == "emergencia":
             mostrar(terminal.cor(T("Este PC não consegue rodar a IA: o Nomad vai abrir no Modo de Emergência.",
                                    "This PC cannot run the AI: Nomad will open in Emergency Mode."), "amarelo"))
+        from . import ponte
+        e_rec = POR_CODIGO[rec]
+        ponte.descrever(T("Escolha a edição", "Choose the edition"), [
+            T(f"Recomendada para este PC: {e_rec.nome}", f"Recommended for this PC: {e_rec.nome}")
+            + (f" ({motivo})" if motivo else ""),
+            T("Nomad: IA completa  ·  nomad-L: IA leve  ·  nomad-0: sem IA",
+              "Nomad: full AI  ·  nomad-L: light AI  ·  nomad-0: no AI"),
+            T("Dá para trocar depois em Ajustes.", "You can change it later in Settings.")])
         try:
             resposta = perguntar(T(f"Escolha (Enter = {padrao}): ", f"Choose (Enter = {padrao}): ")).strip().lower()
         except (EOFError, KeyboardInterrupt):

@@ -328,7 +328,8 @@ class TestAppDeVerdade(unittest.TestCase):
         self.p.responder("oi")
         self.assertTrue(self.girar(lambda: self.a.dialogo.aberto))
         self.assertEqual(self.a.aba_atual, "ajustes")                # não foi para a Conversa
-        self.assertIn("RESTAURAR DA QUARENTENA", self.a.dialogo.texto.get("1.0", "end"))
+        self.assertIn("RESTAURAR DA QUARENTENA", self.a.dialogo.lbl_texto.cget("text"))
+        self.assertEqual(self.a.dialogo.lbl_titulo.cget("text"), "Restaurar?")     # resumo, não a conversa
         rotulos = [w.cget("text") for w in self.a.dialogo.botoes.winfo_children()]
         self.assertIn("Sim", rotulos)
         self.a.chat.enviar("s", eco="Sim")
@@ -896,3 +897,101 @@ class TestLerPastaDaQuarentena(TestQuarentenaDePastas):
         lista = self.q.listar()
         for i in self.q.itens():
             self.assertIn(f"[{i['id']}]", lista)                      # cada arquivo com o seu id
+
+
+
+class TestLocalizarPeloNome(unittest.TestCase):
+    """8.3: a IA não precisa do caminho nem do id: o Nomad acha pelo nome, em código."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.desktop = self.d / "OneDrive" / "Desktop"
+        (self.desktop / "Projeto Romeo").mkdir(parents=True)
+        (self.desktop / "Projeto Romeo" / "a.txt").write_text("x", encoding="utf-8")
+        (self.d / "Documents").mkdir()
+        self.pastas = {"Pasta do usuário": str(self.d), "Área de Trabalho": str(self.desktop),
+                       "Documentos": str(self.d / "Documents")}
+
+    def test_nomes_citados(self):
+        from nomad.localizar import nomes_citados
+        nomes = nomes_citados("analise a pasta projeto romeo que está dentro da quarentena")
+        self.assertEqual(nomes[0], "projeto romeo")
+        self.assertIn("Projeto X", nomes_citados('abra o "Projeto X" por favor'))
+
+    def test_procurar_sem_maiusculas_nem_acentos(self):
+        from nomad.localizar import procurar
+        achados = procurar("projeto romeo", [str(self.desktop)])
+        self.assertEqual([a.caminho for a in achados], [str(self.desktop / "Projeto Romeo")])
+        self.assertTrue(achados[0].pasta)
+
+    def test_pista_para_a_ia_com_o_caminho(self):
+        from nomad.localizar import pistas_para_ia
+        pista = pistas_para_ia("coloque a pasta projeto romeo da minha área de trabalho em quarentena", self.pastas)
+        self.assertIn(str(self.desktop / "Projeto Romeo"), pista)
+        self.assertIsNone(pistas_para_ia("oi, tudo bem?", self.pastas))
+
+    def test_pista_da_quarentena_traz_o_id(self):
+        from nomad.ferramentas.quarentena import Quarentena
+        from nomad.localizar import pistas_para_ia
+        q = Quarentena(self.d / "q", "pc-1", "PC")
+        q.isolar([str(self.desktop / "Projeto Romeo")])
+        grupo = q.itens()[0]["grupo_pasta"]
+        pista = pistas_para_ia("analise a pasta projeto romeo que está na quarentena", self.pastas, q)
+        self.assertIn(grupo, pista)
+        self.assertIn("NA QUARENTENA", pista)
+
+    def test_quarentena_aceita_o_nome(self):
+        from nomad.ferramentas.quarentena import Quarentena
+        q = Quarentena(self.d / "q", "pc-1", "PC")
+        q.isolar([str(self.desktop / "Projeto Romeo")])
+        self.assertIn("2 arquivo(s)" if False else "arquivo(s)", q.ler("projeto romeo"))
+        self.assertEqual(q.resolver("PROJETO ROMEO"), q.itens()[0]["grupo_pasta"])
+        self.assertEqual(q.resolver("a.txt"), q.itens()[0]["id"])
+        r = q.restaurar("Projeto Romeo", None)
+        self.assertIn("Pasta restaurada", r.texto)
+
+    def test_caminho_inventado_vira_o_real(self):
+        from nomad.cerebro import corrigir_caminhos_inexistentes
+        bruto = json.dumps({"ferramenta": "quarentena", "acao": "isolar",
+                            "argumentos": {"caminhos": ["C:/Users/Bruno/Workspace/projeto romeo"]}})
+        novo, trocas = corrigir_caminhos_inexistentes(bruto, self.pastas)
+        self.assertEqual(json.loads(novo)["argumentos"]["caminhos"], [str(self.desktop / "Projeto Romeo")])
+        self.assertEqual(len(trocas), 1)
+
+    def test_destino_de_criar_nao_e_corrigido(self):
+        from nomad.cerebro import corrigir_caminhos_inexistentes
+        bruto = json.dumps({"ferramenta": "arquivos", "acao": "criar_pasta",
+                            "argumentos": {"caminho": "C:/x/projeto romeo"}})
+        self.assertEqual(corrigir_caminhos_inexistentes(bruto, self.pastas), (bruto, []))
+
+
+class TestDescricaoDaJanelinha(unittest.TestCase):
+    def test_resumo_automatico_tira_banner_e_opcoes(self):
+        from nomad.app import Dialogo
+        linhas = [[("███╗   ██╗", ())], [("Created by: brunovrl08", ())], [("Escolha o idioma do Nomad", ())]]
+        titulo, corpo = Dialogo.resumo_automatico(linhas, [("[1] Português  [2] English: ", ())])
+        self.assertEqual(titulo, "")
+        self.assertEqual(corpo, ["Escolha o idioma do Nomad"])
+        titulo, _c = Dialogo.resumo_automatico([], [("Baixar a versão OFICIAL? [S/N] ", ())])
+        self.assertEqual(titulo, "Baixar a versão OFICIAL?")
+
+    def test_descrever_chega_na_pergunta(self):
+        import threading
+        from nomad import ponte
+        p = ponte.Ponte()
+        resultado = {}
+
+        def fluxo(perguntar, mostrar):
+            ponte.descrever("Confirmar esta ação?", ["Mover a.txt"])
+            resultado["r"] = perguntar("Digite \"sim\" para confirmar: ")
+        p.iniciar(fluxo)
+        while True:
+            ev = p.eventos.get(timeout=5)
+            if ev[0] == "pergunta":
+                break
+        self.assertEqual(ev[2].titulo, "Confirmar esta ação?")
+        self.assertEqual(ev[2].resumo, ("Mover a.txt",))
+        p.responder("sim")
+        self.assertTrue(p.aguardar_fim(5))
+        self.assertEqual(resultado["r"], "sim")

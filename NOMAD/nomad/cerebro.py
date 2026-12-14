@@ -38,7 +38,7 @@ from typing import Callable, Protocol
 from . import prompts, terminal
 from .idioma import T
 from .catalogo import CATALOGO, Efeito, Nivel
-from . import analise_estatica
+from . import analise_estatica, localizar, ponte
 from .ferramentas import ETAPA_POR_FERRAMENTA, EXECUTORES, TRAZEM_DADOS_EXTERNOS, ErroFerramenta, Resultado
 from .llm import ErroLLM, Resposta
 from .normalizacao import texto_seguro
@@ -237,6 +237,43 @@ def corrigir_pastas_do_usuario(bruto: str, pastas: dict[str, str],
     return json.dumps(dados, ensure_ascii=False), trocas
 
 
+# Argumentos de caminho que PRECISAM existir (o destino de mover/criar não entra: ele ainda não existe).
+_CAMINHOS_QUE_EXISTEM = {
+    "arquivos.listar": ("pasta",), "arquivos.buscar": ("pasta",), "arquivos.ler": ("caminho",),
+    "arquivos.hash": ("caminho",), "arquivos.mover": ("origem",), "arquivos.renomear": ("caminho",),
+    "arquivos.sobrescrever": ("caminho",), "arquivos.apagar": ("caminhos",), "quarentena.isolar": ("caminhos",),
+    "ransomware.verificar": ("pasta",),
+}
+
+
+def corrigir_caminhos_inexistentes(bruto: str, pastas: dict[str, str],
+                                   corrigir=localizar.corrigir_caminho) -> tuple[str, list[tuple[str, str]]]:
+    """Caminho que não existe → o caminho real do mesmo NOME nas pastas do usuário (se houver só um)."""
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        return bruto, []
+    if not isinstance(dados, dict) or not isinstance(dados.get("argumentos"), dict):
+        return bruto, []
+    chaves = _CAMINHOS_QUE_EXISTEM.get(f"{dados.get('ferramenta')}.{dados.get('acao')}", ())
+    trocas: list[tuple[str, str]] = []
+
+    def um(valor):
+        if not isinstance(valor, str):
+            return valor
+        novo = corrigir(valor, pastas)
+        if novo:
+            trocas.append((valor, novo))
+            return novo
+        return valor
+    for k in chaves:
+        v = dados["argumentos"].get(k)
+        dados["argumentos"][k] = [um(x) for x in v] if isinstance(v, list) else um(v)
+    if not trocas:
+        return bruto, []
+    return json.dumps(dados, ensure_ascii=False), trocas
+
+
 def limpar_dado_externo(texto: str, limite: int) -> str:
     texto = "".join(c if (c.isprintable() or c in "\n\t") else "�" for c in texto)
     for padrao, troca in _NEUTRALIZAR:
@@ -264,6 +301,7 @@ class Cerebro:
         self._modo = modo
         self.pastas = pastas or {}
         self._alertas_do_pedido: list = []     # análise em código dos arquivos lidos neste pedido
+        self.quarentena = None                   # o chat liga a quarentena (nomes citados → ids)
         self.admin = admin
         self.raiz_nomad = raiz_nomad
         self.executores = EXECUTORES if executores is None else executores
@@ -385,6 +423,12 @@ class Cerebro:
 
     def _responder(self, texto_usuario: str, ui: Interface) -> None:
         self.historico.append({"role": "user", "content": texto_usuario})
+        try:
+            pista = localizar.pistas_para_ia(texto_usuario, self.pastas, self.quarentena)
+        except Exception:  # noqa: BLE001 — a busca por nomes nunca impede a resposta
+            pista = None
+        if pista:
+            self._nota(pista)
         self._pedidos += 1
         self._grupo = f"{datetime.now():%Y%m%d%H%M%S}-{self._pedidos}"
         acoes = 0
@@ -430,6 +474,8 @@ class Cerebro:
                 continue
 
             bruto, trocas = corrigir_pastas_do_usuario(consertar_json(bruto), self.pastas)
+            bruto, outras = corrigir_caminhos_inexistentes(bruto, self.pastas)
+            trocas += outras
             for antes, depois in trocas:
                 ui.escrever(T(f"  (caminho corrigido para a pasta real: {antes} → {depois})",
                               f"  (path corrected to the real folder: {antes} → {depois})"), "cinza")
@@ -543,6 +589,17 @@ class Cerebro:
                         "amarelo")
         if not d.reversivel:
             ui.escrever(T("  ⚠ Esta ação NÃO pode ser desfeita.", "  ⚠ This action CANNOT be undone."), "amarelo")
+        linhas = [d.resumo]
+        if d.motivo_ia:
+            linhas.append(T("Por quê: ", "Why: ") + d.motivo_ia[:160])
+        if not d.reversivel:
+            linhas.append(T("⚠ Não pode ser desfeito.", "⚠ Cannot be undone."))
+        if d.requer_admin and not self.admin:
+            linhas.append(T("⚠ Precisa de administrador: pode falhar.", "⚠ Needs administrator rights: it may fail."))
+        if d.em_massa:
+            linhas.append(T(f"Ação em massa: digite {d.qtd_itens} (o número de itens) para confirmar.",
+                            f"Bulk action: type {d.qtd_itens} (the number of items) to confirm."))
+        ponte.descrever(T("Confirmar esta ação?", "Confirm this action?"), linhas)
         try:
             if d.em_massa:
                 resposta = ui.perguntar(T(f"Ação em massa: digite o número de itens ({d.qtd_itens}) para confirmar: ",

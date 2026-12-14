@@ -23,7 +23,7 @@ import ctypes
 import queue
 import re
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from . import NOME, VERSAO, edicoes, idioma
@@ -141,6 +141,8 @@ class Pergunta:
     tipo: str                       # chat | digitado | sim_nao | opcoes | texto
     botoes: tuple[Botao, ...] = field(default_factory=tuple)
     seletor: str | None = None      # "arquivo" ou "pasta": a janela oferece o seletor do Windows
+    titulo: str | None = None       # resumo curto para a janelinha do aplicativo (descrever())
+    resumo: tuple[str, ...] = ()
 
     @property
     def espera_voce(self) -> bool:
@@ -205,6 +207,14 @@ def sugerir(botoes: list[tuple[str, str]] | None = None, seletor: str | None = N
         p._sugestao = (tuple(Botao(r, v) for r, v in (botoes or ())), seletor)
 
 
+def descrever(titulo: str, linhas: list[str] | tuple[str, ...] = ()) -> None:
+    """Título e poucas linhas que a janelinha do aplicativo mostra na PRÓXIMA pergunta, no lugar do
+    texto da conversa. No terminal não faz nada (lá aparece o texto completo, como sempre)."""
+    p = _atual
+    if p is not None and p._thread is threading.current_thread():
+        p._descricao = (str(titulo), tuple(str(l) for l in linhas if l))
+
+
 class Saida:
     """Substitui o sys.stdout na janela (com pythonw não existe console)."""
     encoding = "utf-8"
@@ -243,6 +253,7 @@ class Ponte:
         self.fechar_ao_terminar = False                         # True depois do /sair
         self.codigo_saida: int | None = None
         self._sugestao: tuple | None = None                     # (botões, seletor) para a próxima pergunta
+        self._descricao: tuple | None = None                    # (título, linhas) para a próxima pergunta
 
     # ------------------------------------------------------------ saída --
     def escrever(self, texto: str) -> None:
@@ -270,6 +281,9 @@ class Ponte:
         if sugestao and pergunta.tipo not in ("chat", "digitado"):
             botoes, seletor = sugestao
             pergunta = Pergunta("opcoes" if botoes else pergunta.tipo, botoes or pergunta.botoes, seletor)
+        descricao, self._descricao = self._descricao, None
+        if descricao and pergunta.tipo != "chat":
+            pergunta = replace(pergunta, titulo=descricao[0], resumo=descricao[1])
         with self._trava:
             self._esperando = True
         self.eventos.put(("pergunta", segmentos(rotulo), pergunta))
