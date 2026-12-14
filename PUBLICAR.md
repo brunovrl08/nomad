@@ -46,5 +46,18 @@ Troque o valor em `NOMAD/nomad/chave_publica.py` pela chave pública e envie par
    - clique em **Publish release**.
 5. Em **Actions → Publicar versão oficial**, espere os testes e clique em **Review deployments → assinatura → Approve and deploy**.
 6. Pronto: `NOMAD_7.6.nomad` aparece anexado à Release, assinado. O `/atualizar` de todo mundo encontra a versão nova.
+7. Logo depois, o passo **Instalador oficial** monta o `NomadSetup.exe` a partir desse `.nomad` assinado, instala num Windows de teste, confere que ficou OFICIAL e anexa o instalador à mesma Release. Ele não usa a chave secreta: só confere a assinatura.
 
 Se a tag não bater com a `VERSAO` do código, ou a chave secreta não bater com a chave pública do código, nada é anexado. Nesse caso, apague a Release e a tag, corrija e publique de novo.
+
+## O instalador (NomadSetup.exe)
+
+- Montado só no GitHub Actions: `python_portatil.py` (Python + Tkinter), `montar_instalador.py` (código do pacote + Python + manifesto) e o Inno Setup com `instalador/nomad.iss`.
+- Em todo pull request, o fluxo **Testes** monta um instalador de teste, instala, abre o aplicativo e desinstala. O arquivo fica em **Actions → (a execução) → Artifacts → NomadSetup-teste**, por 7 dias, e sai **NÃO OFICIAL** (não vem do pacote assinado).
+- Instala em `%LOCALAPPDATA%\Nomad`, sem administrador. Desinstalar pergunta se apaga os dados (padrão: não).
+
+### Assinatura de código (Smart App Control)
+
+Sem assinatura de código, o Windows 11 com o Smart App Control ligado bloqueia o `NomadSetup.exe`, e o SmartScreen avisa "O Windows protegeu o computador". Essa assinatura é diferente da do Nomad (Ed25519): ela é conferida pelo Windows antes de o instalador abrir.
+
+O caminho gratuito para projetos abertos é a SignPath Foundation. Quando o projeto for aprovado, a assinatura entra no passo marcado em `publicar.yml` (antes de anexar o instalador), sempre com a sua aprovação no ambiente `assinatura`.

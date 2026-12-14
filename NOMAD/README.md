@@ -4,7 +4,7 @@ Assistente de segurança e gerenciamento de arquivos para Windows, que roda 100%
 
 Created by: brunovrl08
 
-> **Estado atual: versão 8.0 (o aplicativo: janela com barra lateral, nas cores da logo)**
+> **Estado atual: versão 8.1 (o instalador NomadSetup.exe)**
 > - Etapa 1: estrutura de pastas, porteiro (núcleo de segurança), `regras.json` e testes.
 > - Etapa 2: autoproteção (integridade e manifesto), consentimento e identificação do PC.
 > - Etapa 3: `verificar_pc.bat`, `modelos.json`, escolha automática de versão e medição de desempenho.
@@ -25,7 +25,9 @@ Created by: brunovrl08
 >
 > - **8.0:** o aplicativo do Nomad (CustomTkinter): barra lateral com Início, Conversa, Verificar, Quarentena, Histórico e Ajustes; tela Início com os dados do PC; logo e cores novas. Ver "O aplicativo (8.0)" abaixo.
 >
-> Próxima etapa do aplicativo: E (instalador .exe e executáveis assinados).
+> - **8.1 (Etapa E):** instalador `NomadSetup.exe`: instala em `%LOCALAPPDATA%\Nomad` sem administrador, atalhos que abrem o `pythonw.exe` assinado (sem janela preta), ícone do Nomad na barra de tarefas, desinstalação que pergunta antes de apagar os dados.
+>
+> Próxima etapa: 7.1 e 7.2 (persistência, configurações do sistema e diagnóstico).
 >
 > As outras ferramentas chegam nas próximas etapas. Este README cresce a cada etapa.
 

@@ -172,7 +172,7 @@ class TestCoresDaLogo(unittest.TestCase):
         self.assertEqual(ponte.Interpretador().alimentar(texto + "\n"), [("linha", [("Nomad", ("azul",))])])
 
     def test_versao_8(self):
-        self.assertEqual(VERSAO, "8.0")
+        self.assertTrue(VERSAO.startswith("8."))
 
     def test_recursos_da_logo(self):
         from nomad import app

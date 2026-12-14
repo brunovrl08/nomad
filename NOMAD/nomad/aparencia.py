@@ -132,3 +132,20 @@ def desligar_vidro(hwnd: int | None) -> bool:
     if os.name != "nt" or not hwnd:
         return False
     return _atributo(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, SEM_VIDRO)
+
+
+# ------------------------------------------------- identidade no Windows --
+ID_APLICATIVO = "brunovrl08.Nomad"                 # o mesmo dos atalhos do instalador (nomad.iss)
+ID_ATUALIZADOR = "brunovrl08.Nomad.Atualizar"
+
+
+def definir_identidade(identidade: str = ID_APLICATIVO) -> bool:
+    """Diz ao Windows que esta janela é o Nomad (e não o Python): a barra de tarefas usa o ícone e o
+    nome do atalho do Nomad e agrupa as janelas dele. Só muda o próprio processo do Nomad."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        return ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(identidade)) == 0
+    except Exception:  # noqa: BLE001
+        return False
