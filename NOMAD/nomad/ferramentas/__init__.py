@@ -67,6 +67,7 @@ def criar_executores(ctx: Contexto | None) -> dict[str, Executor]:
         "arquivos.apagar": lambda a: arquivos.apagar(list(a["caminhos"]), ctx.lixeira),
         "quarentena.isolar": lambda a: ctx.quarentena.isolar(list(a["caminhos"])),
         "quarentena.listar": lambda a: ctx.quarentena.listar(),
+        "quarentena.ler": lambda a: ctx.quarentena.ler(a["id_item"], a.get("max_bytes")),
         "quarentena.restaurar": lambda a: ctx.quarentena.restaurar(a["id_item"], ctx.verificar_destino),
         "processos.listar": lambda a: processos.listar(_exigir_coletor(ctx), a.get("ordenar"), a.get("limite"),
                                                        a.get("filtro")),
@@ -85,6 +86,7 @@ EXECUTORES = criar_executores(None)
 
 # Ações que trazem conteúdo de fora para a conversa (nomes de arquivos, textos...).
 TRAZEM_DADOS_EXTERNOS = frozenset({"arquivos.listar", "arquivos.ler", "arquivos.buscar", "quarentena.listar",
+                                   "quarentena.ler",
                                    "processos.listar", "processos.detalhes", "mineradoras.verificar",
                                    "ransomware.verificar"})
 
