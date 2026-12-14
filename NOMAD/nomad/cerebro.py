@@ -38,6 +38,7 @@ from typing import Callable, Protocol
 from . import prompts, terminal
 from .idioma import T
 from .catalogo import CATALOGO, Efeito, Nivel
+from . import analise_estatica
 from .ferramentas import ETAPA_POR_FERRAMENTA, EXECUTORES, TRAZEM_DADOS_EXTERNOS, ErroFerramenta, Resultado
 from .llm import ErroLLM, Resposta
 from .normalizacao import texto_seguro
@@ -262,6 +263,7 @@ class Cerebro:
         self.contexto_tokens = contexto_tokens
         self._modo = modo
         self.pastas = pastas or {}
+        self._alertas_do_pedido: list = []     # análise em código dos arquivos lidos neste pedido
         self.admin = admin
         self.raiz_nomad = raiz_nomad
         self.executores = EXECUTORES if executores is None else executores
@@ -366,6 +368,22 @@ class Cerebro:
 
     # ------------------------------------------------------------------
     def responder(self, texto_usuario: str, ui: Interface) -> None:
+        self._alertas_do_pedido: list = []
+        try:
+            self._responder(texto_usuario, ui)
+        finally:
+            self._mostrar_piso_da_analise(ui)
+
+    def _mostrar_piso_da_analise(self, ui: Interface) -> None:
+        """Depois da resposta da IA: o que a análise em código achou, escrito pelo Nomad."""
+        alertas, self._alertas_do_pedido = self._alertas_do_pedido, []
+        if not alertas:
+            return
+        ui.escrever("")
+        for texto, cor in analise_estatica.texto_para_usuario(alertas):
+            ui.escrever(texto, cor)
+
+    def _responder(self, texto_usuario: str, ui: Interface) -> None:
         self.historico.append({"role": "user", "content": texto_usuario})
         self._pedidos += 1
         self._grupo = f"{datetime.now():%Y%m%d%H%M%S}-{self._pedidos}"
@@ -576,6 +594,18 @@ class Cerebro:
         if decisao.acao in TRAZEM_DADOS_EXTERNOS:
             self.contaminado = True
         self.historico.append({"role": "user", "content": embrulhar_resultado(decisao.acao or "?", saida, limite)})
+        if situacao == "executada" and decisao.acao in ACOES_QUE_LEEM_CONTEUDO:
+            # Análise em CÓDIGO do que foi lido: vai para a IA FORA dos dados do arquivo e, no fim da
+            # resposta, aparece para o usuário escrita pelo Nomad (a IA não consegue tirar).
+            conteudo = saida.split("\n", 1)[1] if "\n" in saida else ""
+            alertas = analise_estatica.analisar(conteudo)
+            if alertas:
+                self._alertas_do_pedido.extend(alertas)
+                self._nota(analise_estatica.texto_para_ia(alertas))
+
+
+# Ferramentas que trazem o CONTEÚDO de um arquivo (passam pela análise em código).
+ACOES_QUE_LEEM_CONTEUDO = frozenset({"arquivos.ler", "quarentena.ler"})
 
 
 # ---------------------------------------------------------------------------
