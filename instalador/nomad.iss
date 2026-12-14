@@ -32,6 +32,9 @@ AppUpdatesURL=https://github.com/brunovrl08/nomad/releases
 VersionInfoVersion={#Versao}.0.0
 VersionInfoDescription=Instalador do Nomad
 DefaultDirName={localappdata}\Nomad
+; O desinstalador fica FORA da pasta do Nomad: dentro dela, qualquer arquivo que não está no manifesto
+; impede o Nomad de abrir (é o que protege contra arquivos plantados por um vírus).
+UninstallFilesDir={localappdata}\NomadDesinstalar
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

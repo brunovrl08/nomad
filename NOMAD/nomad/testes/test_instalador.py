@@ -100,6 +100,9 @@ class TestScriptDoInstalador(unittest.TestCase):
         for dados in ("pcs", "quarentena", "config", "motor", "modelo"):
             self.assertNotIn(f'Name: "{{app}}\\{dados}"', self.iss)          # nunca apagados sem perguntar
 
+    def test_desinstalador_fora_da_pasta_do_nomad(self):
+        self.assertIn(r"UninstallFilesDir={localappdata}\NomadDesinstalar", self.iss)
+
     def test_cria_o_instalacao_json(self):
         self.assertIn("instalacao.json", self.iss)
 

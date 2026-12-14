@@ -77,7 +77,9 @@ jobs:
           $p = Start-Process dist\NomadSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "a instalação falhou ($($p.ExitCode))" }
           $app = "$env:LOCALAPPDATA\Nomad"
-          foreach ($f in 'instalacao.json','python\pythonw.exe','nomad\inicio.py','nomad\manifesto.json','unins000.exe') {
+          if (-not (Test-Path "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe")) { throw "faltou o desinstalador" }
+          if (Test-Path "$app\unins000.exe") { throw "o desinstalador não pode ficar na pasta do Nomad" }
+          foreach ($f in 'instalacao.json','python\pythonw.exe','nomad\inicio.py','nomad\manifesto.json') {
             if (-not (Test-Path "$app\$f")) { throw "faltou $f" }
           }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Nomad.lnk")) { throw "faltou o atalho no menu Iniciar" }
@@ -93,14 +95,14 @@ jobs:
           $app = "$env:LOCALAPPDATA\Nomad"
           New-Item -ItemType Directory -Force "$app\pcs" | Out-Null
           Set-Content "$app\pcs\teste.txt" "dados"
-          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
-          Start-Sleep -Seconds 3
+          Start-Process "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep -Seconds 6
           if (Test-Path "$app\nomad") { throw "o código ficou depois de desinstalar" }
           if (-not (Test-Path "$app\pcs\teste.txt")) { throw "os dados foram apagados sem pedir" }
           Start-Process dist\NomadSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
           if (-not (Test-Path "$app\pcs\teste.txt")) { throw "instalar por cima apagou os dados" }
-          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/APAGARDADOS=1' -Wait
-          Start-Sleep -Seconds 3
+          Start-Process "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/APAGARDADOS=1' -Wait
+          Start-Sleep -Seconds 6
           if (Test-Path $app) { throw "com /APAGARDADOS=1 a pasta deveria sumir" }
           Write-Output "desinstalação ok"
       - name: Guardar o instalador de teste (sem assinatura)
