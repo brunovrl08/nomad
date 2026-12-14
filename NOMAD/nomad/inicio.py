@@ -237,6 +237,24 @@ def _garantir_console() -> bool:
     return True
 
 
+def _escolher_idioma(pc, perguntar, mostrar) -> None:
+    """Primeira abertura neste PC: português ou inglês (dá para mudar depois em Ajustes ou com /idioma)."""
+    from nomad import idioma, preferencias
+    mostrar("")
+    mostrar("Escolha o idioma do Nomad  /  Choose Nomad's language")
+    mostrar("Você pode mudar depois em Ajustes ou com /idioma.  /  You can change it later in Settings or with /idioma.")
+    try:
+        resposta = perguntar("[1] Português  [2] English: ")
+    except (EOFError, KeyboardInterrupt):
+        resposta = ""
+    escolha = "en" if resposta.strip().casefold() in ("2", "en", "english", "ingles", "inglês") else "pt"
+    try:
+        preferencias.gravar(pc.pasta, "idioma", escolha)
+    except OSError:
+        pass                                                         # vale só nesta abertura
+    idioma.definir(escolha)
+
+
 def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
     """Tudo depois do importador verificado: o mesmo no terminal e na janela."""
     from nomad import integridade, terminal
@@ -327,6 +345,8 @@ def _continuar(comando, hashes, problema_manifesto, perguntar, mostrar) -> int:
     from nomad import idioma, preferencias, sons
     idioma.definir(preferencias.ler(pc.pasta, "idioma"))
     sons.ligar(preferencias.ler(pc.pasta, "som") != "desligado")      # ligado por padrão
+    if not comando and preferencias.ler(pc.pasta, "idioma") is None:
+        _escolher_idioma(pc, perguntar, mostrar)                     # antes de tudo, na primeira vez neste PC
 
     if comando in ("/status", "/verificar_completo"):
         sessao = _montar_sessao(manifesto, resultado, pc, estado, alertas, mostrar, c, faltando_extras)

@@ -2,6 +2,12 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 8.2
+
+- **Idioma na primeira abertura:** antes de tudo, o Nomad pergunta se você prefere português ou inglês, avisando que dá para mudar depois (Ajustes ou `/idioma`).
+- **Perguntas em janelinha, em qualquer aba:** aviso de acesso, escolha da edição, confirmações e menus aparecem numa janelinha por cima do aplicativo, também na Conversa. "Ver na Conversa" esconde a janelinha para ler a conversa; em outra aba ela volta.
+- **Quarentena:** `quarentena.listar` mostra o id de cada arquivo dentro das pastas isoladas, e `quarentena.ler` aceita o id de uma pasta (lê até 10 arquivos dela). Antes, a IA não conseguia analisar o que estava dentro de uma pasta isolada.
+
 ## 8.1
 
 - **Instalador (`NomadSetup.exe`):** instala em `%LOCALAPPDATA%\Nomad`, sem administrador, com atalhos **Nomad** e **Atualizar Nomad** no menu Iniciar (e na área de trabalho, opcional). Instalar por cima mantém registros, quarentena, configurações e a IA baixada. Desinstalar remove o programa e pergunta se apaga também os dados (padrão: não).

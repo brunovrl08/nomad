@@ -189,7 +189,10 @@ class Quarentena:
         for grupo, lista in pastas.items():
             linhas.append(f"  [{grupo}] PASTA {texto_seguro(str(lista[0].get('pasta')), 300)} · {len(lista)} "
                           f"arquivo(s) · {lista[0].get('data', '?')[:16]} (restaure ou apague a pasta inteira por "
-                          "este id)")
+                          "este id; quarentena.ler com este id lê todos os arquivos dela)")
+            for i in lista:
+                linhas.append(f"      [{i['id']}] {texto_seguro(Path(str(i.get('origem'))).name, 200)} · "
+                              f"{i.get('tamanho', 0)} bytes")
         for i in itens:
             if i.get("grupo_pasta"):
                 continue
@@ -200,7 +203,25 @@ class Quarentena:
 
     # --------------------------------------------------------------- ler --
     def ler(self, id_item: str, max_bytes: int | None = None) -> str:
-        """Lê um arquivo isolado (só bytes, nada é executado), depois de conferir que não foi mexido."""
+        """Lê um arquivo isolado (só bytes, nada é executado), depois de conferir que não foi mexido.
+        Com o id de uma PASTA isolada, lê os arquivos dela (até MAXIMO_LEITURA_PASTA)."""
+        chave = (id_item or "").strip().lower()
+        grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
+        if grupo:
+            partes = [f"Pasta isolada {texto_seguro(str(grupo[0].get('pasta')), 300)}: {len(grupo)} arquivo(s)."]
+            limite = min(max_bytes or 20_000, 20_000)
+            for i in grupo[:MAXIMO_LEITURA_PASTA]:
+                try:
+                    partes.append(f"\n===== [{i['id']}] {texto_seguro(Path(str(i.get('origem'))).name, 200)} =====\n"
+                                  + self._ler_um(str(i["id"]), limite).split("\n", 1)[-1])
+                except ErroFerramenta as e:
+                    partes.append(f"\n===== [{i['id']}] não lido: {e} =====")
+            if len(grupo) > MAXIMO_LEITURA_PASTA:
+                partes.append(f"\n(mais {len(grupo) - MAXIMO_LEITURA_PASTA} arquivo(s): leia pelo id de cada um)")
+            return partes[0] + "\n" + "\n".join(partes[1:])
+        return self._ler_um(chave, max_bytes)
+
+    def _ler_um(self, id_item: str, max_bytes: int | None = None) -> str:
         from .arquivos import ler as ler_arquivo
         alvo = self.item((id_item or "").strip().lower())
         if alvo is None or alvo.get("estado") != "isolado":
@@ -341,6 +362,7 @@ class Quarentena:
 
 
 MAXIMO_ARQUIVOS_PASTA = 2000
+MAXIMO_LEITURA_PASTA = 10          # quarentena.ler com o id de uma pasta: lê até 10 arquivos
 
 
 def _curto(caminho: str) -> str:

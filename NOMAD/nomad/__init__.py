@@ -6,7 +6,7 @@ import os as _os
 import sys as _sys
 
 NOME = "Nomad"      # nome da versão (cópias alteradas podem ter outro nome; quem diz "oficial" é a assinatura)
-VERSAO = "8.1"
+VERSAO = "8.2"
 
 # Bibliotecas que vão junto com o Nomad (nomad/_libs, ver LEIA-ME.txt): o psutil e o CustomTkinter
 # (com darkdetect e packaging), só no Windows.
