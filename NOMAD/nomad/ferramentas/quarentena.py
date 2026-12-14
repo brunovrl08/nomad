@@ -198,6 +198,25 @@ class Quarentena:
                           f" · {i.get('tamanho', 0)} bytes{outro}")
         return "\n".join(linhas)
 
+    # --------------------------------------------------------------- ler --
+    def ler(self, id_item: str, max_bytes: int | None = None) -> str:
+        """Lê um arquivo isolado (só bytes, nada é executado), depois de conferir que não foi mexido."""
+        from .arquivos import ler as ler_arquivo
+        alvo = self.item((id_item or "").strip().lower())
+        if alvo is None or alvo.get("estado") != "isolado":
+            raise ErroFerramenta("esse item não está na quarentena (use quarentena.listar para ver os ids)")
+        nome = Path(str(alvo.get("arquivo", ""))).name
+        guardado = self.pasta / nome
+        if not nome.endswith(EXTENSAO) or guardado.is_symlink() or not guardado.is_file():
+            raise ErroFerramenta("o arquivo da quarentena sumiu")
+        try:
+            if _sha256(guardado) != alvo.get("sha256"):
+                raise ErroFerramenta("o arquivo da quarentena foi alterado depois de isolado; não será lido")
+        except OSError as e:
+            raise ErroFerramenta(f"não foi possível ler ({e.strerror or e})") from None
+        return f"Arquivo isolado (original: {texto_seguro(str(alvo.get('origem')), 300)}). " + \
+            ler_arquivo(str(guardado), max_bytes)
+
     # --------------------------------------------------------- restaurar --
     def restaurar(self, id_item: str, verificar_destino: Callable[[str], str | None] | None) -> Resultado:
         """`verificar_destino(caminho)` devolve um motivo de recusa (porteiro) ou None.

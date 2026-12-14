@@ -27,6 +27,7 @@ FERRAMENTAS_DISPONIVEIS = """- arquivos.listar — lista uma pasta. {"pasta": "<
 - arquivos.apagar — manda para a LIXEIRA (nunca apaga de vez). {"caminhos": ["<caminho>", ...]}
 - quarentena.isolar — isola ARQUIVOS OU PASTAS suspeitos na quarentena do Nomad (é o ÚNICO jeito de pôr algo em quarentena; nunca crie nem use outra pasta "quarentena"). {"caminhos": ["<caminho>", ...]}
 - quarentena.listar — mostra o que está na quarentena. {}
+- quarentena.ler — lê um arquivo que ESTÁ na quarentena, pelo id da lista (o arquivo saiu do lugar original; nunca adivinhe o caminho dele). {"id_item": "<id mostrado na lista>"}
 - quarentena.restaurar — devolve um item (ou uma pasta inteira) da quarentena ao lugar original. {"id_item": "<id mostrado na lista>"}
 - processos.listar — processos com CPU, RAM, GPU, assinatura e sinais suspeitos. {"ordenar": "cpu|memoria|gpu|nome", "limite": <1-100>, "filtro": "<pedaço do nome>"} (todos opcionais)
 - processos.detalhes — tudo de um processo: caminho, assinatura, SHA-256, quem abriu, linha de comando, conexões e sinais. {"pid": <número>}

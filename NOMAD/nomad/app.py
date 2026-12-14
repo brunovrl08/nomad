@@ -624,6 +624,28 @@ class PaginaQuarentena(Pagina):
                 rotulo = T("Restaurar a pasta", "Restore folder") if pasta else T("Restaurar", "Restore")
                 app.botao(c, rotulo, lambda i=id_cartao: self.pedir(f"/quarentena restaurar {i}")
                           ).pack(side="right", padx=(0, 8))
+                app.botao(c, T("Analisar", "Analyze"), lambda l=lista: self.analisar(l)).pack(
+                    side="right", padx=(0, 8))
+
+    def analisar(self, lista: list[dict]) -> None:
+        """Pede à IA, na Conversa, para ler (quarentena.ler) e explicar se parece perigoso."""
+        app = self.app
+        if app.p.estado().get("ia") != "pronto":
+            self.aviso(T("A IA não está pronta (ou esta edição não tem IA).",
+                         "The AI is not ready (or this edition has no AI)."))
+            return
+        if not app.pronto_para_comando():
+            self.aviso(T("O Nomad está ocupado. Espere ele terminar e tente de novo.",
+                         "Nomad is busy. Wait for it to finish and try again."))
+            return
+        ids = [str(i.get("id")) for i in lista if _ID_SEGURO.match(str(i.get("id", "")))][:10]
+        nomes = ", ".join(PureWindowsPath(str(i.get("origem", ""))).name for i in lista[:10])
+        pedido = T(f"Analise o que está na quarentena (ids {', '.join(ids)}; {nomes}). Leia cada um com "
+                   "quarentena.ler e diga se parece perigoso e por quê.",
+                   f"Analyze what is in quarantine (ids {', '.join(ids)}; {nomes}). Read each one with "
+                   "quarentena.ler and say whether it looks dangerous and why.")
+        app.mostrar("conversa")
+        app.chat.enviar(pedido)
 
     def _itens(self) -> list[dict]:
         e = self.app.p.estado()
