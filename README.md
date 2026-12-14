@@ -19,6 +19,10 @@ As versões **oficiais** ficam em [Releases](https://github.com/brunovrl08/nomad
 
 Qualquer pessoa pode estudar, alterar e redistribuir o código, nos termos da licença GPL-3.0. Versões alteradas funcionam, mas aparecem sempre como **NÃO OFICIAL**: só este repositório consegue assinar uma versão oficial.
 
+## Code signing policy
+
+Ver [CODE_SIGNING.md](CODE_SIGNING.md): o que é assinado, quem aprova e a política de privacidade.
+
 ## Licença
 
 [GPL-3.0](LICENSE). Quem distribuir uma versão alterada precisa publicar o código dela também.
