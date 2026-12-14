@@ -5,6 +5,8 @@
 # 2. publicar:  só depois dos testes E da aprovação do autor no ambiente "assinatura".
 #               Só esse passo recebe o secret NOMAD_CHAVE_ASSINATURA; ele gera a versão
 #               pública, assina e anexa o NOMAD_X.Y.nomad à Release.
+# 3. instalador: num Windows, monta o NomadSetup.exe A PARTIR DO .nomad ASSINADO (sem a
+#               chave: ele só confere a assinatura), testa a instalação e anexa à Release.
 #
 # Enquanto o pacote não é anexado, a Release fica sem o .nomad e o Nomad a ignora.
 # Se os testes falharem ou a aprovação for recusada, nada é anexado.
@@ -77,3 +79,59 @@ jobs:
         run: |
           gh release upload "$GITHUB_REF_NAME" "release/NOMAD_${{ steps.versao.outputs.versao }}.nomad" --clobber
           gh release edit "$GITHUB_REF_NAME" --title "Nomad ${{ steps.versao.outputs.versao }}" --notes-file notas.md
+
+  instalador:
+    name: Instalador oficial (NomadSetup.exe)
+    needs: publicar
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+      - name: Versão
+        id: versao
+        shell: bash
+        run: python -B .github/conferir_tag.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Baixar o pacote assinado desta Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "NOMAD_*.nomad" --dir release
+      - name: Python portátil
+        shell: pwsh
+        run: |
+          $url = python -c "import python_portatil as p; print(p.URL_EMBED)"
+          Invoke-WebRequest -Uri $url -OutFile embed.zip
+          python -B python_portatil.py embed.zip --saida dist\python
+      - name: Montar (só com a assinatura oficial)
+        run: python -B montar_instalador.py "release\NOMAD_${{ steps.versao.outputs.versao }}.nomad" --python dist\python --saida dist\instalador --exigir-oficial
+      - name: Compilar o NomadSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc /Qp "/DVersao=${{ steps.versao.outputs.versao }}" "/DOrigem=..\dist\instalador\app" instalador\nomad.iss
+          if ($LASTEXITCODE -ne 0) { throw "o Inno Setup falhou" }
+      # Assinatura de código (Smart App Control): entra aqui quando a SignPath Foundation aprovar o
+      # projeto. O NomadSetup.exe é enviado à SignPath e volta assinado ANTES de ir para a Release.
+      - name: Instalar em silêncio e conferir que é OFICIAL
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\NomadSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "a instalação falhou" }
+          $app = "$env:LOCALAPPDATA\Nomad"
+          $saida = & "$app\python\python.exe" -I -B -X utf8 "$app\nomad\inicio.py" /status 2>&1 | Out-String
+          Write-Output $saida
+          if ($saida -notmatch 'assinatura do autor conferida') { throw "a instalação não ficou OFICIAL" }
+      - name: Anexar o instalador à Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" dist/NomadSetup.exe --repo "$GITHUB_REPOSITORY" --clobber
+

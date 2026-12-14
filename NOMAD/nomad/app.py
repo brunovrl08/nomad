@@ -50,6 +50,7 @@ _reiniciar_depois_de_fechar = False   # "Reiniciar agora" (Ajustes): abre o Noma
 
 def abrir(fluxo: Callable, ctk=None) -> int | None:
     """Abre o aplicativo e roda o Nomad nele. None = não deu para abrir (o inicio.py tenta a janela antiga)."""
+    aparencia.definir_identidade(aparencia.ID_APLICATIVO)   # ícone do Nomad na barra de tarefas
     try:
         if ctk is None:
             import customtkinter as ctk

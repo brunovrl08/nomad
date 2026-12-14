@@ -31,9 +31,9 @@ jobs:
         run: python -B construir.py publica
 
   python_portatil:
-    name: Python portátil com Tkinter
+    name: Python portátil e instalador
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,3 +55,60 @@ jobs:
       - name: O aplicativo (8.0) abre com o Python portátil
         working-directory: NOMAD
         run: ..\dist\python\python.exe -I -B -X utf8 -c "import sys; sys.path.insert(0, '.'); import nomad, customtkinter as ctk; from nomad import app, ponte; ctk.set_appearance_mode('dark'); r = ctk.CTk(); a = app.App(r, ponte.Ponte(), ctk); r.update(); a._parar_coleta.set(); r.destroy(); print('aplicativo ok')"
+      # ---- Etapa E: o instalador (sem assinatura de código aqui; a oficial sai do publicar.yml) ----
+      - name: Montar a pasta do instalador
+        shell: pwsh
+        run: |
+          python -B construir.py publica
+          $v = python -c "import sys; sys.path.insert(0, 'NOMAD'); from nomad import VERSAO; print(VERSAO)"
+          python -B montar_instalador.py "dist\NOMAD_${v}_publica.zip" --python dist\python --saida dist\instalador
+          "VERSAO=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Compilar o NomadSetup.exe (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc /Qp "/DVersao=$env:VERSAO" "/DOrigem=..\dist\instalador\app" instalador\nomad.iss
+          if ($LASTEXITCODE -ne 0) { throw "o Inno Setup falhou" }
+          Get-Item dist\NomadSetup.exe | Format-List Name, Length
+      - name: Instalar em silêncio, conferir e abrir
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\NomadSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "a instalação falhou ($($p.ExitCode))" }
+          $app = "$env:LOCALAPPDATA\Nomad"
+          if (-not (Test-Path "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe")) { throw "faltou o desinstalador" }
+          if (Test-Path "$app\unins000.exe") { throw "o desinstalador não pode ficar na pasta do Nomad" }
+          foreach ($f in 'instalacao.json','python\pythonw.exe','nomad\inicio.py','nomad\manifesto.json') {
+            if (-not (Test-Path "$app\$f")) { throw "faltou $f" }
+          }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Nomad.lnk")) { throw "faltou o atalho no menu Iniciar" }
+          if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\Nomad.lnk'))) { throw "faltou o atalho na área de trabalho" }
+          $saida = & "$app\python\python.exe" -I -B -X utf8 "$app\nomad\inicio.py" /status 2>&1 | Out-String
+          Write-Output $saida
+          if ($LASTEXITCODE -ne 0 -or $saida -notmatch 'instalado neste PC') { throw "o /status não confirmou a instalação" }
+          & "$app\python\python.exe" -I -B -X utf8 -c "import sys; sys.path.insert(0, r'$app'); import nomad, customtkinter as ctk; from nomad import app, ponte; ctk.set_appearance_mode('dark'); r = ctk.CTk(); a = app.App(r, ponte.Ponte(), ctk); r.update(); a._parar_coleta.set(); r.destroy(); print('aplicativo instalado ok')"
+          if ($LASTEXITCODE -ne 0) { throw "o aplicativo instalado não abriu" }
+      - name: Desinstalar mantém os dados; com APAGARDADOS apaga tudo
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Nomad"
+          New-Item -ItemType Directory -Force "$app\pcs" | Out-Null
+          Set-Content "$app\pcs\teste.txt" "dados"
+          Start-Process "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep -Seconds 6
+          if (Test-Path "$app\nomad") { throw "o código ficou depois de desinstalar" }
+          if (-not (Test-Path "$app\pcs\teste.txt")) { throw "os dados foram apagados sem pedir" }
+          Start-Process dist\NomadSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          if (-not (Test-Path "$app\pcs\teste.txt")) { throw "instalar por cima apagou os dados" }
+          Start-Process "$env:LOCALAPPDATA\NomadDesinstalar\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/APAGARDADOS=1' -Wait
+          Start-Sleep -Seconds 6
+          if (Test-Path $app) { throw "com /APAGARDADOS=1 a pasta deveria sumir" }
+          Write-Output "desinstalação ok"
+      - name: Guardar o instalador de teste (sem assinatura)
+        uses: actions/upload-artifact@v4
+        with:
+          name: NomadSetup-teste
+          path: dist/NomadSetup.exe
+          retention-days: 7
+

@@ -36,6 +36,7 @@ def principal(argv: list[str]) -> int:
     from nomad import terminal
     terminal.ativar()
     if "--terminal" not in argv:
+        _identidade_no_windows()
         try:
             from nomad import janela
             codigo = janela.abrir(fluxo, comandos=False)
@@ -44,6 +45,17 @@ def principal(argv: list[str]) -> int:
         if codigo is not None:
             return codigo
     return fluxo(input, print)
+
+
+def _identidade_no_windows() -> None:
+    """Barra de tarefas: ícone e nome do atalho "Atualizar Nomad", não os do Python (o mesmo id do nomad.iss)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p("brunovrl08.Nomad.Atualizar"))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def fluxo(perguntar, mostrar) -> int:
