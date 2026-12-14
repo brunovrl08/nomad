@@ -20,7 +20,7 @@ import shutil
 import stat
 import uuid
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Callable
 
 from ..normalizacao import texto_seguro
@@ -69,6 +69,30 @@ class Quarentena:
         tmp = self.indice.with_name("indice.json.tmp")
         tmp.write_text(json.dumps(itens, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, self.indice)
+
+    def resolver(self, texto: str) -> str:
+        """Id de um item ou de uma pasta isolada a partir do id OU do nome ("Projeto Romeo", "a.txt").
+
+        A IA (e o usuário) falam pelo nome; o índice guarda ids. Nome repetido → erro com as opções.
+        """
+        chave = (texto or "").strip().lower()
+        isolados = [i for i in self.itens() if i.get("estado") == "isolado"]
+        if any(i["id"] == chave or i.get("grupo_pasta") == chave for i in isolados):
+            return chave
+        from ..localizar import normalizar
+        alvo = normalizar(texto)
+        grupos = {i["grupo_pasta"]: i.get("pasta") for i in isolados
+                  if i.get("grupo_pasta") and normalizar(PureWindowsPath(str(i.get("pasta"))).name) == alvo}
+        arquivos = {i["id"]: i.get("origem") for i in isolados
+                    if normalizar(PureWindowsPath(str(i.get("origem"))).name) == alvo
+                    or normalizar(PureWindowsPath(str(i.get("origem"))).stem) == alvo}
+        achados = {**grupos, **arquivos}
+        if len(achados) == 1:
+            return next(iter(achados))
+        if len(achados) > 1:
+            opcoes = "; ".join(f"{k} ({texto_seguro(str(v), 120)})" for k, v in list(achados.items())[:6])
+            raise ErroFerramenta(f"há mais de um item com esse nome na quarentena: {opcoes}. Use o id.")
+        return chave
 
     def item(self, id_item: str) -> dict | None:
         id_item = (id_item or "").strip().lower()
@@ -204,8 +228,8 @@ class Quarentena:
     # --------------------------------------------------------------- ler --
     def ler(self, id_item: str, max_bytes: int | None = None) -> str:
         """Lê um arquivo isolado (só bytes, nada é executado), depois de conferir que não foi mexido.
-        Com o id de uma PASTA isolada, lê os arquivos dela (até MAXIMO_LEITURA_PASTA)."""
-        chave = (id_item or "").strip().lower()
+        Com o id de uma PASTA isolada, lê os arquivos dela (até MAXIMO_LEITURA_PASTA). Aceita também o nome."""
+        chave = self.resolver(id_item)
         grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
         if grupo:
             partes = [f"Pasta isolada {texto_seguro(str(grupo[0].get('pasta')), 300)}: {len(grupo)} arquivo(s)."]
@@ -242,9 +266,9 @@ class Quarentena:
     def restaurar(self, id_item: str, verificar_destino: Callable[[str], str | None] | None) -> Resultado:
         """`verificar_destino(caminho)` devolve um motivo de recusa (porteiro) ou None.
 
-        `id_item` pode ser o de um arquivo ou o de uma PASTA isolada inteira (grupo_pasta).
+        `id_item` pode ser o de um arquivo ou o de uma PASTA isolada inteira (grupo_pasta), ou o nome.
         """
-        chave = (id_item or "").strip().lower()
+        chave = self.resolver(id_item)
         grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
         if grupo:
             pasta = str(grupo[0].get("pasta"))
@@ -328,7 +352,7 @@ class Quarentena:
         continua com a extensão trocada na Lixeira, então não abre com dois cliques. O Nomad não
         desfaz isso: quem quiser de volta usa a Lixeira do Windows.
         """
-        chave = (id_item or "").strip().lower()
+        chave = self.resolver(id_item)
         grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
         if grupo:
             feitos = [self.apagar(str(i["id"]), lixeira) for i in grupo]

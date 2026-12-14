@@ -239,7 +239,10 @@ def _garantir_console() -> bool:
 
 def _escolher_idioma(pc, perguntar, mostrar) -> None:
     """Primeira abertura neste PC: português ou inglês (dá para mudar depois em Ajustes ou com /idioma)."""
-    from nomad import idioma, preferencias
+    from nomad import idioma, ponte, preferencias
+    ponte.descrever("Idioma  ·  Language", ["Em qual idioma o Nomad deve falar com você?",
+                                           "Which language should Nomad use?",
+                                           "Dá para mudar depois em Ajustes.  ·  You can change it later in Settings."])
     mostrar("")
     mostrar("Escolha o idioma do Nomad  /  Choose Nomad's language")
     mostrar("Você pode mudar depois em Ajustes ou com /idioma.  /  You can change it later in Settings or with /idioma.")

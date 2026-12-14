@@ -150,6 +150,7 @@ class Chat:
                                lambda: self.s.modo, sessao.pastas, sessao.admin, executores=criar_executores(self.ctx),
                                raiz_nomad=str(sessao.raiz), registro=self.registro,
                                historico_acoes=self.historico_acoes)
+        self.cerebro.quarentena = self.ctx.quarentena      # nomes citados → ids da quarentena (localizar.py)
 
     def perguntar(self, rotulo: str) -> str:
         """Toda pergunta ao usuário (confirmação, escolha, "sim") toca o som de atenção do Windows."""
@@ -671,7 +672,8 @@ class Chat:
     def _verificar_destino(self, caminho: str) -> str | None:
         return self._avaliar({"ferramenta": "arquivos", "acao": "criar_pasta", "argumentos": {"caminho": caminho}})
 
-    def _confirmar_sim(self, pergunta_pt: str, pergunta_en: str) -> bool:
+    def _confirmar_sim(self, pergunta_pt: str, pergunta_en: str, linhas: list[str] | None = None) -> bool:
+        ponte.descrever(T(pergunta_pt, pergunta_en), linhas or [])
         resposta = self.perguntar(T(pergunta_pt + ' Digite "sim" para confirmar: ',
                                     pergunta_en + ' Type "yes" to confirm: ')).strip().lower()
         return resposta in ("sim", "yes")
@@ -696,7 +698,8 @@ class Chat:
             if len(args) < 2:
                 self.escrever(T("Uso: /quarentena restaurar <id>", "Usage: /quarentena restaurar <id>"), "amarelo")
                 return None
-            descricao = self._descrever_na_quarentena(args[1])
+            alvo = " ".join(args[1:])
+            descricao = self._descrever_na_quarentena(alvo)
             if descricao is None:
                 self.escrever(T("Esse item não está na quarentena.", "That item is not in quarantine."), "amarelo")
                 return None
@@ -705,22 +708,24 @@ class Chat:
             self.escrever(T("  Ele foi isolado porque era suspeito. Restaure só se tiver certeza de que é seguro.",
                             "  It was isolated because it was suspicious. Only restore it if you are sure it is safe."),
                           "amarelo")
-            if not self._confirmar_sim("Restaurar?", "Restore?"):
+            if not self._confirmar_sim("Restaurar da quarentena?", "Restore from quarantine?", [
+                    descricao.strip(), T("Ele foi isolado porque era suspeito. Restaure só se tiver certeza.",
+                                         "It was isolated because it was suspicious. Only restore if you are sure.")]):
                 self.escrever(T("Nada foi alterado.", "Nothing was changed."))
                 return None
             try:
-                r = q.restaurar(args[1], self._verificar_destino)
+                r = q.restaurar(alvo, self._verificar_destino)
             except ErroFerramenta as erro:
                 self.escrever(str(erro), "vermelho")
                 self.registro.registrar("quarentena.restaurar", "erro", origem="usuario", resultado=str(erro))
                 return None
             self.historico_acoes.registrar("quarentena.restaurar", r.texto, r.desfazer, "manual")
             self.registro.registrar("quarentena.restaurar", "executada", origem="usuario", aprovado_por="usuario",
-                                    argumentos={"id_item": args[1]}, resultado=r.texto)
+                                    argumentos={"id_item": alvo}, resultado=r.texto)
             self.escrever(r.texto, "verde")
             return None
         if args and args[0] in ("apagar", "delete"):
-            return self._apagar_da_quarentena(args[1] if len(args) > 1 else "")
+            return self._apagar_da_quarentena(" ".join(args[1:]))
         if args:
             self.escrever(T("Uso: /quarentena, /quarentena restaurar <id> ou /quarentena apagar <id>",
                             "Usage: /quarentena, /quarentena restaurar <id> or /quarentena apagar <id>"), "amarelo")
@@ -744,7 +749,11 @@ class Chat:
     def _descrever_na_quarentena(self, id_item: str) -> str | None:
         """Linha "Arquivo: ..." ou "Pasta: ... (N arquivos)" de um item isolado; None se não estiver lá."""
         q = self.ctx.quarentena
-        chave = (id_item or "").strip().lower()
+        try:
+            chave = q.resolver(id_item)              # aceita o id ou o nome ("Projeto Romeo")
+        except ErroFerramenta as e:
+            self.escrever(str(e), "amarelo")
+            return None
         grupo = [i for i in q.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
         if grupo:
             return T("  Pasta: ", "  Folder: ") + str(grupo[0].get("pasta")) + \
@@ -768,7 +777,9 @@ class Chat:
                         "with a double click)."))
         self.escrever(T("  ⚠ O Nomad não consegue desfazer isto. Para recuperar, use a Lixeira do Windows.",
                         "  ⚠ Nomad cannot undo this. To get it back, use the Windows Recycle Bin."), "amarelo")
-        if not self._confirmar_sim("Apagar?", "Delete?"):
+        if not self._confirmar_sim("Apagar da quarentena?", "Delete from quarantine?", [
+                descricao.strip(), T("Vai para a Lixeira do Windows. O Nomad não desfaz isto.",
+                                     "It goes to the Windows Recycle Bin. Nomad cannot undo this.")]):
             self.escrever(T("Nada foi alterado.", "Nothing was changed."))
             return None
         try:
@@ -867,7 +878,7 @@ class Chat:
         self.escrever(T("DESFAZER", "UNDO"), "amarelo")
         for _e, inv in planos:
             self.escrever(f"  - {inv.descricao}")
-        if not self._confirmar_sim("Desfazer?", "Undo?"):
+        if not self._confirmar_sim("Desfazer?", "Undo?", [inv.descricao for _e, inv in planos][:5]):
             self.escrever(T("Nada foi alterado.", "Nothing was changed."))
             return
         for e, inv in planos:

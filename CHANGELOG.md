@@ -2,6 +2,13 @@
 
 Cada versão publicada tem aqui a sua seção `## X.Y`. O GitHub Actions copia a seção para a página da Release.
 
+## 8.3
+
+- **Janelinhas mais simples:** título e resumo curto do que está sendo pedido (não mais o texto copiado da conversa), letra maior e só botões. O campo de digitar aparece apenas nas confirmações fortes (CONCORDO, ATUALIZAR, APAGAR LOGS, NAO OFICIAL, número de itens), que continuam digitadas por segurança, e nas perguntas abertas (um link, um caminho).
+- **O Nomad acha pastas e arquivos pelo nome, em código:** quando você cita um nome ("a pasta projeto romeo"), o Nomad procura nas suas pastas (Área de Trabalho, Documentos, Downloads...) e na quarentena e entrega à IA o caminho real ou o id. A IA não precisa mais pedir o caminho nem o código.
+- **Caminho inventado é corrigido:** se a IA propõe um caminho que não existe, mas o nome bate com um único item das suas pastas, o Nomad troca pelo caminho real e mostra a troca. O porteiro continua decidindo sobre o caminho corrigido.
+- **Quarentena aceita nomes:** `quarentena.ler`, `restaurar` e `apagar` (e `/quarentena restaurar Projeto Romeo`) aceitam o nome da pasta ou do arquivo, além do id. Se o nome for ambíguo, o Nomad lista as opções em vez de adivinhar.
+
 ## 8.2
 
 - **Idioma na primeira abertura:** antes de tudo, o Nomad pergunta se você prefere português ou inglês, avisando que dá para mudar depois (Ajustes ou `/idioma`).
