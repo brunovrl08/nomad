@@ -76,11 +76,18 @@ class Quarentena:
 
     # ------------------------------------------------------------ isolar --
     def isolar(self, caminhos: list[str]) -> Resultado:
+        """Arquivos ou pastas. Numa pasta, cada arquivo de dentro é isolado (com a pasta anotada) e as
+        pastas que ficarem vazias são removidas; restaurar a pasta recria tudo no lugar."""
         itens = self.itens()
         feitos, falhas = [], []
         for c in caminhos:
             try:
-                feitos.append(self._isolar_um(c, itens))
+                if os.path.isdir(_longo(c)) and not os.path.islink(_longo(c)) and not _juncao(c):
+                    novos, erros = self._isolar_pasta(c, itens)
+                    feitos += novos
+                    falhas += erros
+                else:
+                    feitos.append(self._isolar_um(c, itens))
             except ErroFerramenta as e:
                 falhas.append(f"{c}: {e}")
         if feitos:
@@ -90,11 +97,50 @@ class Quarentena:
         linhas += [f"Não foi possível: {f}" for f in falhas]
         return Resultado("\n".join(linhas), {"tipo": "quarentena", "ids": [i["id"] for i in feitos]} if feitos else None)
 
+    def _isolar_pasta(self, pasta: str, itens: list[dict]) -> tuple[list[dict], list[str]]:
+        raiz = Path(_longo(pasta))
+        arquivos_dentro: list[str] = []
+        ignorados: list[str] = []
+        for atual, subpastas, nomes in os.walk(raiz, followlinks=False):
+            # links e junctions dentro da pasta não são seguidos nem movidos
+            for sp in list(subpastas):
+                caminho_sp = os.path.join(atual, sp)
+                if os.path.islink(caminho_sp) or _juncao(caminho_sp):
+                    subpastas.remove(sp)
+                    ignorados.append(f"{_curto(caminho_sp)}: link ou junction (não foi seguido)")
+            for n in nomes:
+                arquivos_dentro.append(_curto(os.path.join(atual, n)))
+                if len(arquivos_dentro) > MAXIMO_ARQUIVOS_PASTA:
+                    raise ErroFerramenta(f"a pasta tem mais de {MAXIMO_ARQUIVOS_PASTA} arquivos; isole partes dela")
+        if not arquivos_dentro:
+            raise ErroFerramenta("a pasta está vazia; não há o que isolar")
+        grupo = uuid.uuid4().hex[:12]
+        feitos, falhas = [], list(ignorados)
+        for arq in arquivos_dentro:
+            try:
+                registro = self._isolar_um(arq, itens)
+            except ErroFerramenta as e:
+                falhas.append(f"{arq}: {e}")
+                continue
+            registro["pasta"] = pasta
+            registro["grupo_pasta"] = grupo
+            feitos.append(registro)
+        # tira as pastas que ficaram vazias (de baixo para cima); se sobrou algo, a pasta fica
+        for atual, _subpastas, _nomes in sorted(os.walk(raiz, followlinks=False), key=lambda t: -len(t[0])):
+            try:
+                if not os.path.islink(atual) and not _juncao(atual):
+                    os.rmdir(atual)
+            except OSError:
+                pass
+        return feitos, falhas
+
     def _isolar_um(self, caminho: str, itens: list[dict]) -> dict:
         _sem_fluxo(caminho)
         origem = Path(_longo(caminho))
+        if not os.path.lexists(origem):
+            raise ErroFerramenta("não existe (confira o caminho)")
         if origem.is_symlink() or not origem.is_file():
-            raise ErroFerramenta("só arquivos podem ir para a quarentena (pastas: isole os arquivos de dentro)")
+            raise ErroFerramenta("só arquivos e pastas comuns podem ir para a quarentena (links não)")
         if self.pasta.is_symlink():
             raise ErroFerramenta("a pasta da quarentena foi trocada por um link")
         self.pasta.mkdir(parents=True, exist_ok=True)
@@ -136,7 +182,17 @@ class Quarentena:
         if not itens:
             return "A quarentena está vazia."
         linhas = [f"{len(itens)} arquivo(s) em quarentena:"]
+        pastas: dict[str, list[dict]] = {}
         for i in itens:
+            if i.get("grupo_pasta"):
+                pastas.setdefault(str(i["grupo_pasta"]), []).append(i)
+        for grupo, lista in pastas.items():
+            linhas.append(f"  [{grupo}] PASTA {texto_seguro(str(lista[0].get('pasta')), 300)} · {len(lista)} "
+                          f"arquivo(s) · {lista[0].get('data', '?')[:16]} (restaure ou apague a pasta inteira por "
+                          "este id)")
+        for i in itens:
+            if i.get("grupo_pasta"):
+                continue
             outro = "" if i.get("pc_id") == self.pc_id else f" · isolado em OUTRO PC ({texto_seguro(str(i.get('pc_nome')), 40)})"
             linhas.append(f"  [{i['id']}] {texto_seguro(str(i.get('origem')), 300)} · {i.get('data', '?')[:16]}"
                           f" · {i.get('tamanho', 0)} bytes{outro}")
@@ -144,7 +200,33 @@ class Quarentena:
 
     # --------------------------------------------------------- restaurar --
     def restaurar(self, id_item: str, verificar_destino: Callable[[str], str | None] | None) -> Resultado:
-        """`verificar_destino(caminho)` devolve um motivo de recusa (porteiro) ou None."""
+        """`verificar_destino(caminho)` devolve um motivo de recusa (porteiro) ou None.
+
+        `id_item` pode ser o de um arquivo ou o de uma PASTA isolada inteira (grupo_pasta).
+        """
+        chave = (id_item or "").strip().lower()
+        grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
+        if grupo:
+            pasta = str(grupo[0].get("pasta"))
+            if verificar_destino is not None:
+                recusa = verificar_destino(pasta)
+                if recusa:
+                    raise ErroFerramenta(f"o porteiro não permite restaurar nesse local: {recusa}")
+            linhas, erros = [], []
+            for i in grupo:
+                try:
+                    linhas.append(self._restaurar_um(str(i["id"]), verificar_destino).texto)
+                except ErroFerramenta as e:
+                    erros.append(f"{i.get('origem')}: {e}")
+            if not linhas:
+                raise ErroFerramenta("nenhum arquivo da pasta pôde ser restaurado: " + "; ".join(erros[:5]))
+            texto = f"Pasta restaurada da quarentena: {pasta} ({len(linhas)} arquivo(s))."
+            if erros:
+                texto += "\nNão foi possível: " + "; ".join(erros[:10])
+            return Resultado(texto, {"tipo": "restaurado", "caminho": pasta})
+        return self._restaurar_um(chave, verificar_destino)
+
+    def _restaurar_um(self, id_item: str, verificar_destino: Callable[[str], str | None] | None) -> Resultado:
         itens = self.itens()
         alvo = next((i for i in itens if i["id"] == (id_item or "").strip().lower()), None)
         if alvo is None or alvo.get("estado") != "isolado":
@@ -162,7 +244,15 @@ class Quarentena:
         if os.path.lexists(destino):
             raise ErroFerramenta("já existe algo no local original (o Nomad não sobrescreve)")
         if not destino.parent.is_dir():
-            raise ErroFerramenta("a pasta original não existe mais")
+            pasta_isolada = alvo.get("pasta")
+            # arquivo que veio de uma pasta isolada inteira: recria as pastas dela (só dentro dela)
+            if pasta_isolada and _dentro(origem, str(pasta_isolada)):
+                try:
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                except OSError as e:
+                    raise ErroFerramenta(f"não foi possível recriar a pasta original ({e.strerror or e})") from None
+            else:
+                raise ErroFerramenta("a pasta original não existe mais")
         guardado = self.pasta / str(alvo["arquivo"])
         if guardado.is_symlink() or not guardado.is_file() or _sha256(guardado) != alvo["sha256"]:
             raise ErroFerramenta("o arquivo da quarentena sumiu ou foi alterado; não será restaurado")
@@ -191,8 +281,14 @@ class Quarentena:
         continua com a extensão trocada na Lixeira, então não abre com dois cliques. O Nomad não
         desfaz isso: quem quiser de volta usa a Lixeira do Windows.
         """
+        chave = (id_item or "").strip().lower()
+        grupo = [i for i in self.itens() if i.get("grupo_pasta") == chave and i.get("estado") == "isolado"]
+        if grupo:
+            feitos = [self.apagar(str(i["id"]), lixeira) for i in grupo]
+            return Resultado(f"Apagada da quarentena a pasta {grupo[0].get('pasta')} ({len(feitos)} arquivo(s) "
+                             "foram para a Lixeira do Windows).", None)
         itens = self.itens()
-        alvo = next((i for i in itens if i["id"] == (id_item or "").strip().lower()), None)
+        alvo = next((i for i in itens if i["id"] == chave), None)
         if alvo is None or alvo.get("estado") != "isolado":
             raise ErroFerramenta("esse item não está na quarentena")
         if alvo.get("pc_id") != self.pc_id:
@@ -216,3 +312,24 @@ class Quarentena:
         alvo["apagado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
         self._gravar(itens)
         return Resultado(f"Apagado da quarentena (foi para a Lixeira do Windows): {alvo.get('origem')}.", None)
+
+
+MAXIMO_ARQUIVOS_PASTA = 2000
+
+
+def _curto(caminho: str) -> str:
+    """Tira o prefixo de caminho longo (o índice guarda o caminho como o usuário vê)."""
+    return caminho[4:] if caminho.startswith("\\\\?\\") else caminho
+
+
+def _juncao(caminho: str) -> bool:
+    try:
+        return bool(getattr(os.path, "isjunction", lambda _c: False)(_longo(caminho)))
+    except OSError:
+        return False
+
+
+def _dentro(caminho: str, pasta: str) -> bool:
+    a = os.path.normcase(os.path.normpath(caminho))
+    b = os.path.normcase(os.path.normpath(pasta))
+    return a.startswith(b.rstrip("\\/") + os.sep)

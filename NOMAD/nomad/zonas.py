@@ -26,6 +26,10 @@ class Zona(str, Enum):
 
 
 L, C, B = Nivel.LIVRE, Nivel.CONFIRMACAO, Nivel.BLOQUEADO
+
+# Pasta solta na raiz do C: (ex.: C:\NOMAD): pede confirmação como Programas, mas o usuário
+# comum consegue gravar ali, então NÃO quer dizer "precisa de administrador".
+MOTIVO_RAIZ_DO_SISTEMA = "pasta na raiz do disco do sistema"
 E = Efeito
 
 MATRIZ: Mapping[Zona, Mapping[Efeito, Nivel]] = MappingProxyType({
@@ -120,7 +124,7 @@ def classificar_localizacao(
     # Pastas soltas na raiz do disco do sistema (ex.: C:\Python312): pede confirmação.
     if (not zonas and partes and loc.volume.casefold() == pastas.volume_sistema.casefold()
             and not dentro_do_meu_perfil):
-        zonas.append((Zona.PROGRAMAS, "pasta na raiz do disco do sistema"))
+        zonas.append((Zona.PROGRAMAS, MOTIVO_RAIZ_DO_SISTEMA))
 
     if not zonas:
         zonas.append((Zona.COMUM, "área comum"))

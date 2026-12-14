@@ -73,7 +73,8 @@ class TestMatriz(Base):
                   r"C:\Users\Bia\Documents\segredo.txt", r"C:\Python312\python.exe"):
             with self.subTest(c=c):
                 d = self.assertNivel(C, "arquivos.apagar", caminhos=[c])
-                self.assertTrue(d.requer_admin)
+                # 8.0: pasta solta na raiz do C: pede confirmação, mas NÃO "precisa de administrador"
+                self.assertEqual(d.requer_admin, "Python312" not in c)
         self.assertNivel(C, "arquivos.criar_pasta", caminho=r"C:\Program Files\Novo")
         self.assertNivel(C, "arquivos.criar_pasta", caminho=r"C:\Users\Bia\Desktop\Novo")
         self.assertNivel(C, "arquivos.criar_pasta", caminho=r"C:\NovaPasta")
@@ -540,3 +541,30 @@ class TestCatalogoECoerencia(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestQuarentenaImprovisada(Base):
+    """8.0: mover para uma pasta "quarentena" qualquer não isola nada; o porteiro manda usar quarentena.isolar."""
+
+    def test_mover_ou_criar_pasta_quarentena_e_bloqueado(self):
+        d = self.assertNivel(B, "arquivos.mover", origem=r"C:\Users\Ana\Desktop\TESTE",
+                             destino=r"C:\NOMAD\quarentena\TESTE")
+        self.assertTrue(any("quarentena.isolar" in m for m in d.motivos))
+        self.assertNivel(B, "arquivos.criar_pasta", caminho=r"C:\NOMAD\Quarentena")
+        self.assertNivel(B, "arquivos.criar_pasta", caminho=r"D:\Dados\quarantine_files")
+        self.assertNivel(B, "arquivos.criar_arquivo", caminho=r"C:\Users\Ana\quarentena\x.txt", conteudo="x")
+        self.assertNivel(B, "arquivos.renomear", caminho=r"C:\Users\Ana\Desktop\pasta", novo_nome="Quarentena")
+
+    def test_outros_nomes_continuam_normais(self):
+        self.assertNivel(L, "arquivos.criar_pasta", caminho=r"C:\Users\Ana\Desktop\Viagem")
+        self.assertNivel(C, "arquivos.mover", origem=r"C:\Users\Ana\Desktop\a.txt",
+                         destino=r"C:\Users\Ana\Documents\a.txt")
+
+    def test_isolar_pasta_pela_ferramenta_certa(self):
+        d = self.p.avaliar(proposta("quarentena.isolar", caminhos=[r"C:\Users\Ana\Desktop\TESTE"]))
+        self.assertNotEqual(d.nivel, B, d.motivos)
+
+    def test_pasta_na_raiz_do_c_nao_pede_administrador(self):
+        d = self.p.avaliar(proposta("arquivos.criar_pasta", caminho=r"C:\NOMAD\Fotos"))
+        self.assertEqual(d.nivel, C)
+        self.assertFalse(d.requer_admin)
