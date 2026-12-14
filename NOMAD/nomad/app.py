@@ -640,10 +640,14 @@ class PaginaQuarentena(Pagina):
             return
         ids = [str(i.get("id")) for i in lista if _ID_SEGURO.match(str(i.get("id", "")))][:10]
         nomes = ", ".join(PureWindowsPath(str(i.get("origem", ""))).name for i in lista[:10])
-        pedido = T(f"Analise o que está na quarentena (ids {', '.join(ids)}; {nomes}). Leia cada um com "
-                   "quarentena.ler e diga se parece perigoso e por quê.",
-                   f"Analyze what is in quarantine (ids {', '.join(ids)}; {nomes}). Read each one with "
-                   "quarentena.ler and say whether it looks dangerous and why.")
+        grupo = str(lista[0].get("grupo_pasta") or "")
+        pasta = (T(f" Eles são da pasta {PureWindowsPath(str(lista[0].get('pasta'))).name} (id da PASTA: {grupo}).",
+                   f" They are from the folder {PureWindowsPath(str(lista[0].get('pasta'))).name} (FOLDER id: "
+                   f"{grupo}).") if grupo and _ID_SEGURO.match(grupo) else "")
+        pedido = T(f"Analise o que está na quarentena (ids {', '.join(ids)}; {nomes}).{pasta} Leia cada um com "
+                   "quarentena.ler e diga, curto, se parece perigoso e por quê.",
+                   f"Analyze what is in quarantine (ids {', '.join(ids)}; {nomes}).{pasta} Read each one with "
+                   "quarentena.ler and say, briefly, whether it looks dangerous and why.")
         app.mostrar("conversa")
         app.chat.enviar(pedido)
 

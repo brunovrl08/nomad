@@ -290,7 +290,14 @@ class Quarentena:
         alvo["estado"] = "restaurado"
         alvo["restaurado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
         self._gravar(itens)
-        return Resultado(f"Restaurado da quarentena: {origem}.", {"tipo": "restaurado", "caminho": origem})
+        texto = f"Restaurado da quarentena: {origem}."
+        grupo = alvo.get("grupo_pasta")
+        if grupo:
+            faltam = sum(1 for i in itens if i.get("grupo_pasta") == grupo and i.get("estado") == "isolado")
+            if faltam:
+                texto += (f" Só este arquivo voltou: ainda há {faltam} arquivo(s) da pasta {alvo.get('pasta')} na "
+                          f"quarentena. Para devolver a pasta inteira, use o id da PASTA: {grupo}.")
+        return Resultado(texto, {"tipo": "restaurado", "caminho": origem})
 
     # ------------------------------------------------------------ apagar --
     def apagar(self, id_item: str, lixeira) -> Resultado:

@@ -818,3 +818,22 @@ class TestLerDaQuarentena(unittest.TestCase):
         self.assertEqual(spec.efeito, Efeito.LER)
         self.assertIn("quarentena.ler", TRAZEM_DADOS_EXTERNOS)    # o conteúdo vai como dado não confiável
         self.assertIn("quarentena.ler", prompts.FERRAMENTAS_DISPONIVEIS)
+
+
+class TestRestaurarUmArquivoDaPasta(TestQuarentenaDePastas):
+    """Se só um arquivo de uma pasta isolada volta, o resultado diz quantos faltam e o id da pasta."""
+
+    def test_aviso_do_que_falta(self):
+        self.q.isolar([str(self.pasta)])
+        itens = self.q.itens()
+        r = self.q.restaurar(itens[0]["id"], None)
+        self.assertIn("ainda há 1 arquivo(s) da pasta", r.texto)
+        self.assertIn(itens[0]["grupo_pasta"], r.texto)
+        r = self.q.restaurar(itens[0]["grupo_pasta"], None)        # o resto volta pelo id da pasta
+        self.assertTrue(all(i["estado"] == "restaurado" for i in self.q.itens()))
+
+    def test_prompt_leigo_e_curto(self):
+        from nomad import prompts
+        texto = prompts.montar("normal", "leigo", {}, False)
+        self.assertIn("seja CURTO", texto)
+        self.assertIn("id da PASTA", texto)
